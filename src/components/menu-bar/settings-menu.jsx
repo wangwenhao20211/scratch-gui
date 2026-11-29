@@ -17,6 +17,7 @@ import styles from './settings-menu.css';
 
 import dropdownCaret from './dropdown-caret.svg';
 import settingsIcon from './icon--settings.svg';
+import {BLOCK_CLEANUP_ENABLED_KEY} from '../../lib/tw-block-cleanup';
 
 import {
     openWwhSecurityMenu,
@@ -95,6 +96,50 @@ const WwhPanelsMenu = connect(
     })
 )(WwhPanelsMenuComponent);
 
+
+const ExperimentalFeaturesMenu = () => {
+    const [isOpen, setIsOpen] = React.useState(false);
+    const [cleanupEnabled, setCleanupEnabled] = React.useState(() => {
+        try {
+            return localStorage.getItem(BLOCK_CLEANUP_ENABLED_KEY) === 'true';
+        } catch (e) {
+            return false;
+        }
+    });
+
+    const toggleCleanup = () => {
+        const nextValue = !cleanupEnabled;
+        try {
+            localStorage.setItem(BLOCK_CLEANUP_ENABLED_KEY, nextValue ? 'true' : 'false');
+        } catch (e) {
+            // The setting remains available for this session.
+        }
+        setCleanupEnabled(nextValue);
+    };
+
+    return (
+        <MenuItem expanded={isOpen}>
+            <div
+                className={styles.option}
+                onClick={() => setIsOpen(!isOpen)}
+            >
+                <span className={styles.submenuLabel}>实验性功能</span>
+                <img
+                    className={styles.expandCaret}
+                    src={dropdownCaret}
+                    draggable={false}
+                />
+            </div>
+            <Submenu place="right">
+                <MenuItem onClick={toggleCleanup}>
+                    <span>清理多余积木</span>
+                    <span>{cleanupEnabled ? ' ✓' : ''}</span>
+                </MenuItem>
+            </Submenu>
+        </MenuItem>
+    );
+};
+
 const SettingsMenu = ({
     canChangeLanguage,
     canChangeTheme,
@@ -159,6 +204,7 @@ const SettingsMenu = ({
                     onOpenSecurity={onClickWwhSecurityPanel}
                     onOpenNetwork={onClickWwhNetworkPanel}
                 />
+                <ExperimentalFeaturesMenu />
                 {onClickDesktopSettings && <TWDesktopSettings onClick={onClickDesktopSettings} />}
             </MenuSection>
         </MenuBarMenu>

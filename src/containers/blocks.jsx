@@ -44,6 +44,7 @@ import AddonHooks from '../addons/hooks.js';
 import LoadScratchBlocksHOC from '../lib/tw-load-scratch-blocks-hoc.jsx';
 import {findTopBlock} from '../lib/backpack/code-payload.js';
 import {gentlyRequestPersistentStorage} from '../lib/tw-persistent-storage.js';
+import {installBlockCleanupMenu} from '../lib/tw-block-cleanup';
 
 // TW: Strings we add to scratch-blocks are localized here
 const messages = defineMessages({
@@ -167,6 +168,7 @@ class Blocks extends React.Component {
         );
         this.workspace = this.ScratchBlocks.inject(this.blocks, workspaceConfig);
         AddonHooks.blocklyWorkspace = this.workspace;
+        installBlockCleanupMenu(this.ScratchBlocks, this.workspace);
 
         // Register buttons under new callback keys for creating variables,
         // lists, and procedures from extensions.
