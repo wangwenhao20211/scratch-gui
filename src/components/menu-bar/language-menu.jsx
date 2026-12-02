@@ -5,6 +5,7 @@ import React from 'react';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
 import locales from '@turbowarp/scratch-l10n';
+import {SUPPORTED_LOCALES} from '../../lib/supported-locales.js';
 
 import check from './check.svg';
 import {MenuItem, Submenu} from '../menu/menu.jsx';
@@ -91,7 +92,8 @@ class LanguageMenu extends React.PureComponent {
                     place={this.props.isRtl ? 'left' : 'right'}
                 >
                     {
-                        Object.keys(locales)
+                        SUPPORTED_LOCALES
+                            .filter(locale => locales[locale])
                             .map(locale => (
                                 <MenuItem
                                     key={locale}

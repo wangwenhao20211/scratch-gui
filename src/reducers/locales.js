@@ -5,8 +5,13 @@ import editorMessages from '@turbowarp/scratch-l10n/locales/editor-msgs';
 import addAdditionalTranslations from '../lib/tw-translations/index.js';
 
 import {LANGUAGE_KEY} from '../lib/detect-locale.js';
+import {SUPPORTED_LOCALES} from '../lib/supported-locales.js';
 
-addAdditionalTranslations(editorMessages);
+const supportedEditorMessages = {};
+for (const locale of SUPPORTED_LOCALES) {
+    if (editorMessages[locale]) supportedEditorMessages[locale] = editorMessages[locale];
+}
+addAdditionalTranslations(supportedEditorMessages);
 addLocaleData(localeData);
 
 const UPDATE_LOCALES = 'scratch-gui/locales/UPDATE_LOCALES';
@@ -15,8 +20,8 @@ const SELECT_LOCALE = 'scratch-gui/locales/SELECT_LOCALE';
 const initialState = {
     isRtl: false,
     locale: 'en',
-    messagesByLocale: editorMessages,
-    messages: editorMessages.en
+    messagesByLocale: supportedEditorMessages,
+    messages: supportedEditorMessages.en
 };
 
 const reducer = function (state, action) {

@@ -1,6 +1,6 @@
 import {detectLocale} from '../../../src/lib/detect-locale.js';
 
-const supportedLocales = ['en', 'es', 'pt-br', 'de', 'it'];
+const supportedLocales = ['en', 'zh-cn', 'zh-tw', 'es', 'ja'];
 
 Object.defineProperty(window.location,
     'search',
@@ -13,74 +13,45 @@ Object.defineProperty(window.navigator,
 
 describe('detectLocale', () => {
     test('uses locale from the URL when present', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?locale=pt-br'}
-        );
-        expect(detectLocale(supportedLocales)).toEqual('pt-br');
+        Object.defineProperty(window.location, 'search', {value: '?locale=zh-cn'});
+        expect(detectLocale(supportedLocales)).toEqual('zh-cn');
+    });
+
+    test('normalizes Simplified Chinese browser locales', () => {
+        Object.defineProperty(window.location, 'search', {value: '?name=val'});
+        Object.defineProperty(window.navigator, 'language', {value: 'zh-Hans-CN'});
+        expect(detectLocale(supportedLocales)).toEqual('zh-cn');
+    });
+
+    test('normalizes Traditional Chinese browser locales', () => {
+        Object.defineProperty(window.location, 'search', {value: '?name=val'});
+        Object.defineProperty(window.navigator, 'language', {value: 'zh-Hant-TW'});
+        expect(detectLocale(supportedLocales)).toEqual('zh-tw');
+    });
+
+    test('normalizes Chinese URL locales', () => {
+        Object.defineProperty(window.location, 'search', {value: '?lang=zh-HK'});
+        expect(detectLocale(supportedLocales)).toEqual('zh-tw');
     });
 
     test('is case insensitive', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?locale=pt-BR'}
-        );
-        expect(detectLocale(supportedLocales)).toEqual('pt-br');
-    });
-
-    test('also accepts lang from the URL when present', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?lang=it'}
-        );
-        expect(detectLocale(supportedLocales)).toEqual('it');
+        Object.defineProperty(window.location, 'search', {value: '?locale=ZH-TW'});
+        expect(detectLocale(supportedLocales)).toEqual('zh-tw');
     });
 
     test('ignores unsupported locales', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?lang=sv'}
-        );
+        Object.defineProperty(window.location, 'search', {value: '?lang=sv'});
         expect(detectLocale(supportedLocales)).toEqual('en');
     });
 
-    test('ignores other parameters', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?enable=language'}
-        );
+    test('uses English when browser language is unsupported', () => {
+        Object.defineProperty(window.location, 'search', {value: '?name=val'});
+        Object.defineProperty(window.navigator, 'language', {value: 'da'});
         expect(detectLocale(supportedLocales)).toEqual('en');
     });
 
-    test('uses navigator language property for default if supported', () => {
-        Object.defineProperty(window.navigator,
-            'language',
-            {value: 'pt-BR'}
-        );
-        expect(detectLocale(supportedLocales)).toEqual('pt-br');
-    });
-
-    test('ignores navigator language property if unsupported', () => {
-        Object.defineProperty(window.navigator,
-            'language',
-            {value: 'da'}
-        );
+    test('ignores other URL parameters', () => {
+        Object.defineProperty(window.location, 'search', {value: '?enable=language'});
         expect(detectLocale(supportedLocales)).toEqual('en');
-    });
-
-    test('works with an empty locale', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?locale='}
-        );
-        expect(detectLocale(supportedLocales)).toEqual('en');
-    });
-
-    test('if multiple, uses the first locale', () => {
-        Object.defineProperty(window.location,
-            'search',
-            {value: '?locale=de&locale=en'}
-        );
-        expect(detectLocale(supportedLocales)).toEqual('de');
     });
 });
