@@ -16,6 +16,11 @@ const getInputIds = (block, name) => {
     };
 };
 
+const hasShadowFallback = block => Object.keys(block.inputs || {}).some(name => {
+    const ids = getInputIds(block, name);
+    return Boolean(ids.block && ids.shadow && ids.block !== ids.shadow);
+});
+
 const getInputChild = (block, name, byId) => {
     const ids = getInputIds(block, name);
     return (ids.block && byId[ids.block]) || (ids.shadow && byId[ids.shadow]) || null;
@@ -135,7 +140,7 @@ const formatLiteral = value => {
 };
 
 const formatExpression = (block, byId, depth) => {
-    if (!block || depth > 40) return null;
+    if (!block || depth > 40 || hasShadowFallback(block)) return null;
     const opcode = block.opcode;
     const field = name => getField(block, name);
     if (['math_number', 'math_angle', 'math_positive_number', 'math_whole_number'].indexOf(opcode) !== -1) {
@@ -186,6 +191,7 @@ const formatExpression = (block, byId, depth) => {
 };
 
 const formatCoreBlock = (block, byId) => {
+    if (hasShadowFallback(block)) return null;
     const value = name => formatExpression(getInputChild(block, name, byId), byId, 0);
     const field = name => getField(block, name);
     const templates = {
@@ -224,6 +230,7 @@ const formatCoreBlock = (block, byId) => {
 };
 
 const formatExtensionBlock = (block, byId, context, vm) => {
+    if (hasShadowFallback(block)) return null;
     const alias = context.aliases[block.opcode];
     if (!alias) return null;
     const metadata = extensionBlockInfo(vm, block.opcode);
