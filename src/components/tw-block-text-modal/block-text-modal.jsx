@@ -128,7 +128,7 @@ class BlockTextModal extends React.PureComponent {
                             </strong>
                             <p>
                                 {isExport ?
-                                    this.t('复制下方中文积木文本；导入时请保留末尾的数据区。', 'Copy the Chinese block text below; keep the data section at the end for importing.') :
+                                    this.t('复制下方可编辑的 TWScript 中文脚本；扩展别名按当前语言生成。', 'Copy the editable TWScript source below. Extension aliases use the current language.') :
                                     isError ?
                                         this.t('本次操作未能完成。', 'The operation could not be completed.') :
                                         this.t(
@@ -152,8 +152,8 @@ class BlockTextModal extends React.PureComponent {
                             disabled={checking || importing}
                             spellCheck={false}
                             placeholder={this.t(
-                                '在此粘贴 TWScript/2 中文文本或旧版文本…',
-                                'Paste TWScript/2 Chinese text or legacy text here…'
+                                '在此粘贴 TWScript/3 中文脚本或旧版文本…',
+                                'Paste TWScript/3 source or legacy text here…'
                             )}
                             onChange={this.handleChange}
                             onFocus={event => {

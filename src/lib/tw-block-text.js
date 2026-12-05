@@ -1,6 +1,8 @@
+import {parseTWScript, renderTWScript} from './twscript';
 const BLOCK_TEXT_ENABLED_KEY = 'wwh:experimental-block-text';
 const BLOCK_TEXT_FORMAT = 'wwh.twscript';
-const BLOCK_TEXT_HEADER = 'TWScript/2';
+const BLOCK_TEXT_HEADER = 'TWScript/3';
+const JSON_BLOCK_TEXT_HEADER = 'TWScript/2';
 const LEGACY_BLOCK_TEXT_HEADER = 'TWScript/1';
 const BLOCK_TEXT_DATA_MARKER = '---TWScript-DATA---';
 
@@ -245,15 +247,14 @@ const buildBlockText = async (roots, vm) => {
         comments: collectBlockComments(payloadBlocks, vm)
     };
 
-    const readable = renderReadableStacks(document.rootIds, payloadBlocks);
-    const text = BLOCK_TEXT_HEADER + '\n' + readable + '\n' + BLOCK_TEXT_DATA_MARKER + '\n' + JSON.stringify(document, null, 2);
+    const text = await renderTWScript(document, vm);
     if (text.length > 5 * 1024 * 1024) {
         throw new Error('导出的积木文本超过 5 MB，已停止导出。');
     }
     return text;
 };
 
-const parseBlockText = source => {
+const parseBlockText = (source, ScratchBlocks, vm) => {
     if (typeof source !== 'string' || !source.trim()) {
         throw new Error('请先粘贴积木文本。');
     }
@@ -264,6 +265,12 @@ const parseBlockText = source => {
     const header = lines[0].trim();
     let jsonLines;
     if (header === BLOCK_TEXT_HEADER) {
+        try {
+            return parseTWScript(source, ScratchBlocks, vm);
+        } catch (error) {
+            throw new Error('TWScript/3：' + (error.message || String(error)));
+        }
+    } else if (header === JSON_BLOCK_TEXT_HEADER) {
         const marker = lines.indexOf(BLOCK_TEXT_DATA_MARKER);
         if (marker < 0) throw new Error('中文积木文本缺少数据区，无法还原积木。');
         jsonLines = lines.slice(marker + 1);
@@ -353,7 +360,7 @@ const isBuiltinExtension = (vm, id) => {
 const validateBlockText = async (source, ScratchBlocks, vm) => {
     let document;
     try {
-        document = parseBlockText(source);
+        document = parseBlockText(source, ScratchBlocks, vm);
     } catch (error) {
         return {ok: false, errors: [error.message], missingExtensions: [], stackCount: 0};
     }
