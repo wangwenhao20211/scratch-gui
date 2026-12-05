@@ -431,10 +431,9 @@ const validateBlockText = async (source, ScratchBlocks, vm) => {
                 errors.push('积木“' + block.id + '”的输入“' + inputName + '”结构无效。');
                 return;
             }
-            if (typeof descriptor.name !== 'string' || !descriptor.name ||
-                !Number.isFinite(descriptor.type)) {
-                errors.push('积木“' + block.id + '”的输入“' + inputName + '”缺少名称或类型。');
-            }
+            // VM input records are keyed by input name and do not contain
+            // Blockly's UI-only input name/type metadata. Validate the actual
+            // serialized connection references below instead.
             if (descriptor.block !== null && descriptor.block !== undefined &&
                 (typeof descriptor.block !== 'string' || !descriptor.block)) {
                 errors.push('积木“' + block.id + '”的输入“' + inputName + '”引用无效。');
