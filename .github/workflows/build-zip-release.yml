@@ -30,6 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Download and verify offline library assets
+        run: node scripts/fetch-offline-assets.js
+
       - name: Build offline ZIP edition
         env:
           WWARP_OFFLINE_BUNDLE: '1'
