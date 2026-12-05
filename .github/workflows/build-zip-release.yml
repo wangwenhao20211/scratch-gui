@@ -30,7 +30,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build project
+      - name: Build offline ZIP edition
+        env:
+          WWARP_OFFLINE_BUNDLE: '1'
         run: npm run build
 
       - name: Package website
@@ -61,4 +63,4 @@ jobs:
         run: |
           gh release create "$TAG" "$ZIP" \
             --title "Build $TAG" \
-            --notes "Automated build from ${{ inputs.ref }} (commit ${GITHUB_SHA}). The ZIP contains the website files with index.html at its root. Source maps are omitted; ZIP integrity is verified before publishing."
+            --notes "Automated offline ZIP build from ${{ inputs.ref }} (commit ${GITHUB_SHA}). The ZIP contains the website files with index.html at its root. Source maps are omitted; ZIP integrity is verified before publishing."
