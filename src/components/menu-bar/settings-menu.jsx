@@ -23,7 +23,10 @@ import {BLOCK_TEXT_ENABLED_KEY} from '../../lib/tw-block-text';
 import {
     openWwhSecurityMenu,
     closeWwhSecurityMenu,
-    wwhSecurityMenuOpen
+    wwhSecurityMenuOpen,
+    openExperimentalMenu,
+    closeExperimentalMenu,
+    experimentalMenuOpen
 } from '../../reducers/menus';
 
 const WwhPanelsMenuComponent = ({
@@ -98,9 +101,8 @@ const WwhPanelsMenu = connect(
 )(WwhPanelsMenuComponent);
 
 
-const ExperimentalFeaturesMenu = injectIntl(({intl}) => {
+const ExperimentalFeaturesMenuComponent = ({intl, isOpen, onOpen, onClose}) => {
     const isChinese = /^zh/i.test(intl.locale || '');
-    const [isOpen, setIsOpen] = React.useState(false);
     const [blockTextEnabled, setBlockTextEnabled] = React.useState(() => {
         try { return localStorage.getItem(BLOCK_TEXT_ENABLED_KEY) === 'true'; } catch (e) { return false; }
     });
@@ -131,7 +133,7 @@ const ExperimentalFeaturesMenu = injectIntl(({intl}) => {
         <MenuItem expanded={isOpen}>
             <div
                 className={styles.option}
-                onClick={() => setIsOpen(!isOpen)}
+                onClick={() => (isOpen ? onClose() : onOpen())}
             >
                 <span className={styles.submenuLabel}>{isChinese ? '实验性功能' : 'Experimental features'}</span>
                 <img
@@ -158,7 +160,22 @@ const ExperimentalFeaturesMenu = injectIntl(({intl}) => {
             </Submenu>
         </MenuItem>
     );
-});
+};
+
+ExperimentalFeaturesMenuComponent.propTypes = {
+    intl: PropTypes.object,
+    isOpen: PropTypes.bool,
+    onOpen: PropTypes.func,
+    onClose: PropTypes.func
+};
+
+const ExperimentalFeaturesMenu = connect(
+    state => ({isOpen: experimentalMenuOpen(state)}),
+    dispatch => ({
+        onOpen: () => dispatch(openExperimentalMenu()),
+        onClose: () => dispatch(closeExperimentalMenu())
+    })
+)(injectIntl(ExperimentalFeaturesMenuComponent));
 
 const SettingsMenu = ({
     canChangeLanguage,

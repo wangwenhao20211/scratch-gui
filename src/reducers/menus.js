@@ -14,6 +14,7 @@ const MENU_BLOCKS_THEME = 'blocksThemeMenu';
 const MENU_ERRORS = 'errorsMenu';
 
 const WWH_SECURITY_MENU = 'wwhSecurityMenu';
+const MENU_EXPERIMENTAL = 'experimentalMenu';
 
 class Menu {
     constructor (id) {
@@ -58,6 +59,7 @@ const rootMenu = new Menu('root')
             .addChild(new Menu(MENU_ACCENT))
             .addChild(new Menu(MENU_BLOCKS_THEME))
             .addChild(new Menu(WWH_SECURITY_MENU))
+            .addChild(new Menu(MENU_EXPERIMENTAL))
     )
     .addChild(new Menu(MENU_FILE))
     .addChild(new Menu(MENU_EDIT))
@@ -79,7 +81,8 @@ const initialState = {
     [MENU_ACCENT]: false,
     [MENU_BLOCKS_THEME]: false,
     [MENU_ERRORS]: false,
-    [WWH_SECURITY_MENU]: false
+    [WWH_SECURITY_MENU]: false,
+    [MENU_EXPERIMENTAL]: false
 };
 
 const reducer = function (state, action) {
@@ -167,6 +170,10 @@ const openWwhSecurityMenu = () => openMenu(WWH_SECURITY_MENU);
 const closeWwhSecurityMenu = () => closeMenu(WWH_SECURITY_MENU);
 const wwhSecurityMenuOpen = state => state.scratchGui.menus[WWH_SECURITY_MENU];
 
+const openExperimentalMenu = () => openMenu(MENU_EXPERIMENTAL);
+const closeExperimentalMenu = () => closeMenu(MENU_EXPERIMENTAL);
+const experimentalMenuOpen = state => state.scratchGui.menus[MENU_EXPERIMENTAL];
+
 export {
     reducer as default,
     initialState as menuInitialState,
@@ -205,5 +212,8 @@ export {
     errorsMenuOpen,
     openWwhSecurityMenu,
     closeWwhSecurityMenu,
-    wwhSecurityMenuOpen
+    wwhSecurityMenuOpen,
+    openExperimentalMenu,
+    closeExperimentalMenu,
+    experimentalMenuOpen
 };
