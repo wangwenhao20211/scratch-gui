@@ -169,7 +169,7 @@ const formatCoreBlock = (block, byId) => {
         control_repeat: () => value('TIMES') === null ? null : '重复执行 ' + value('TIMES') + ' 次',
         control_forever: () => '一直重复',
         control_if: () => value('CONDITION') === null ? null : '如果 ' + value('CONDITION') + ' 那么',
-        control_if_else: () => value('CONDITION') === null ? null : '如果 ' + value('CONDITION') + ' 那么',
+        control_if_else: () => value('CONDITION') === null ? null : '如果 ' + value('CONDITION') + ' 那么，否则',
         control_wait: () => value('DURATION') === null ? null : '等待 ' + value('DURATION') + ' 秒',
         data_setvariableto: () => value('VALUE') === null ? null :
             '将变量 [' + field('VARIABLE') + '] 设为 ' + value('VALUE'),
@@ -294,10 +294,10 @@ const renderScriptStack = (id, depth, byId, lines, visited, context, vm) => {
                 renderScriptStack(child, depth + 2, byId, lines, visited, context, vm);
             });
         } else if (branches.length) {
-            const first = getInputIds(block, branches[0]).block;
+            const first = getInputIds(block, 'SUBSTACK').block;
             if (first && byId[first]) renderScriptStack(first, depth + 1, byId, lines, visited, context, vm);
-            if (block.opcode === 'control_if_else' && branches[1]) {
-                const second = getInputIds(block, branches[1]).block;
+            if (block.opcode === 'control_if_else' && block.inputs.SUBSTACK2) {
+                const second = getInputIds(block, 'SUBSTACK2').block;
                 if (second && byId[second]) {
                     lines.push('    '.repeat(depth + 1) + '否则');
                     renderScriptStack(second, depth + 1, byId, lines, visited, context, vm);
@@ -488,8 +488,8 @@ const makeParser = (vm, imports, definitions, variables) => {
                 const parts = inner.split(operator);
                 if (parts.length === 2) {
                     const child = makeBlock(opcode, parent.id, false);
-                    const names = opcode === 'operator_and' || opcode === 'operator_or' ?
-                        ['OPERAND1', 'OPERAND2'] : ['NUM1', 'NUM2'];
+                    const names = ['operator_add', 'operator_subtract', 'operator_multiply', 'operator_divide', 'operator_mod'].indexOf(opcode) !== -1 ?
+                        ['NUM1', 'NUM2'] : ['OPERAND1', 'OPERAND2'];
                     parseExpression(parts[0], child, names[0]);
                     parseExpression(parts[1], child, names[1]);
                     connectInput(parent, inputName, child, 'block');
@@ -643,6 +643,11 @@ const makeParser = (vm, imports, definitions, variables) => {
             return block;
         }
         if (text === '一直重复') return makeBlock('control_forever', parent, topLevel);
+        if ((match = text.match(/^如果 (.+) 那么，否则$/))) {
+            block = makeBlock('control_if_else', parent, topLevel);
+            parseExpression(match[1], block, 'CONDITION');
+            return block;
+        }
         if ((match = text.match(/^如果 (.+) 那么$/))) {
             block = makeBlock('control_if', parent, topLevel);
             parseExpression(match[1], block, 'CONDITION');
