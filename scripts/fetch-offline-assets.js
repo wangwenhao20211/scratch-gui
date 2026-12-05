@@ -52,7 +52,7 @@ const run = async () => {
 
     await Promise.all(Array(CONCURRENCY).fill(0).map(worker));
     ids.sort();
-    await fs.promises.writeFile(MANIFEST_FILE, `${JSON.stringify(ids, null, 2)}\\n`);
+    await fs.promises.writeFile(MANIFEST_FILE, `${JSON.stringify(ids, null, 2)}\n`);
     console.log(`Downloaded and verified ${ids.length} Scratch library assets.`);
 };
 
