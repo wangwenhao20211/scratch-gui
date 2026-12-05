@@ -17,20 +17,33 @@ const getBlockModels = (roots, vm) => {
     }
 
     const ids = new Set();
-    roots.forEach(root => {
-        const descendants = typeof root.getDescendants === 'function' ?
-            root.getDescendants(false) : [root];
-        descendants.forEach(block => {
-            if (block && block.id) ids.add(block.id);
-        });
-    });
-
+    const pending = roots.map(root => {
+        const topBlock = getRootBlock(root);
+        return topBlock && topBlock.id;
+    }).filter(Boolean);
     const models = [];
-    ids.forEach(id => {
+
+    while (pending.length) {
+        const id = pending.pop();
+        if (ids.has(id)) continue;
         const model = target.blocks._blocks[id];
-        if (model) models.push(clone(model));
-    });
+        if (!model) {
+            throw new Error('积木连接引用了当前角色中不存在的积木：' + id);
+        }
+        ids.add(id);
+        models.push(clone(model));
+
+        if (typeof model.next === 'string') pending.push(model.next);
+        Object.keys(model.inputs || {}).forEach(inputName => {
+            const input = model.inputs[inputName];
+            if (!input || typeof input !== 'object') return;
+            if (typeof input.block === 'string') pending.push(input.block);
+            if (typeof input.shadow === 'string') pending.push(input.shadow);
+        });
+    }
+
     if (!models.length) throw new Error('没有找到可导出的积木。');
+    if (models.length > 50000) throw new Error('积木数量超过 50000，无法导出。');
     return models;
 };
 
@@ -158,7 +171,11 @@ const buildBlockText = async (roots, vm) => {
         comments: collectBlockComments(payloadBlocks, vm)
     };
 
-    return BLOCK_TEXT_HEADER + '\n' + JSON.stringify(document, null, 2);
+    const text = BLOCK_TEXT_HEADER + '\n' + JSON.stringify(document, null, 2);
+    if (text.length > 5 * 1024 * 1024) {
+        throw new Error('导出的积木文本超过 5 MB，已停止导出。');
+    }
+    return text;
 };
 
 const parseBlockText = source => {
