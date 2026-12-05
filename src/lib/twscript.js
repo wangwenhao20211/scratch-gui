@@ -364,7 +364,7 @@ const renderTWScript = async (document, vm) => {
         (document.variables || []).length || (document.comments || []).length) lines.push('');
     const visited = new Set();
     document.rootIds.forEach((id, index) => {
-        if (index) lines.push('');
+        if (index) lines.push('@新栈');
         renderScriptStack(id, 0, byId, lines, visited, context, vm);
     });
     const missing = document.blocks.filter(block => !visited.has(block.id));
@@ -950,8 +950,26 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
         return {block, next: cursor};
     };
 
-    const parsedRoots = connectStack(0, 0, null, null, false);
-    if (!parsedRoots.roots.length) throw new Error('脚本中没有顶层积木。');
+    const rootIds = [];
+    let rootCursor = 0;
+    while (rootCursor < sourceLines.length) {
+        const currentLine = sourceLines[rootCursor];
+        if (currentLine.indent !== 0) {
+            throw new Error('第 ' + currentLine.number + ' 行没有对应的上级积木。');
+        }
+        if (currentLine.text === '@新栈') {
+            rootCursor++;
+            if (rootCursor >= sourceLines.length) throw new Error('脚本末尾不能出现空的 @新栈。');
+            continue;
+        }
+        const parsedStack = connectStack(rootCursor, 0, null, null, false);
+        if (!parsedStack.roots.length || parsedStack.next === rootCursor) {
+            throw new Error('第 ' + currentLine.number + ' 行无法形成顶层积木栈。');
+        }
+        rootIds.push(parsedStack.roots[0]);
+        rootCursor = parsedStack.next;
+    }
+    if (!rootIds.length) throw new Error('脚本中没有顶层积木。');
     const extensionURLs = Object.create(null);
     imports.forEach(item => {
         if (item.url !== 'builtin://' + item.id) extensionURLs[item.id] = item.url;
@@ -960,7 +978,7 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
         format: 'wwh.twscript',
         version: 1,
         sourceTargetId: vm.editingTarget && vm.editingTarget.id,
-        rootIds: parsedRoots.roots,
+        rootIds,
         blocks,
         extensionURLs,
         variables,
