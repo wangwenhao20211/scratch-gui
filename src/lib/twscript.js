@@ -102,7 +102,7 @@ const isCoreOpcode = opcode => CORE_BLOCK_PREFIXES.some(prefix =>
     opcode.indexOf(prefix + '_') === 0
 );
 
-const getExtensionForOpcode = (opcode, extensions) => extensions
+const getExtensionForOpcode = (opcode, extensions) => isCoreOpcode(opcode) ? null : extensions
     .filter(extension => opcode.indexOf(extension.id + '_') === 0)
     .sort((a, b) => b.id.length - a.id.length)[0] || null;
 
