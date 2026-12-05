@@ -18,6 +18,7 @@ import styles from './settings-menu.css';
 import dropdownCaret from './dropdown-caret.svg';
 import settingsIcon from './icon--settings.svg';
 import {BLOCK_CLEANUP_ENABLED_KEY} from '../../lib/tw-block-cleanup';
+import {BLOCK_TEXT_ENABLED_KEY} from '../../lib/tw-block-text';
 
 import {
     openWwhSecurityMenu,
@@ -99,6 +100,14 @@ const WwhPanelsMenu = connect(
 
 const ExperimentalFeaturesMenu = () => {
     const [isOpen, setIsOpen] = React.useState(false);
+    const [blockTextEnabled, setBlockTextEnabled] = React.useState(() => {
+        try { return localStorage.getItem(BLOCK_TEXT_ENABLED_KEY) === 'true'; } catch (e) { return false; }
+    });
+    const toggleBlockText = () => {
+        const nextValue = !blockTextEnabled;
+        try { localStorage.setItem(BLOCK_TEXT_ENABLED_KEY, nextValue ? 'true' : 'false'); } catch (e) { /* session only */ }
+        setBlockTextEnabled(nextValue);
+    };
     const [cleanupEnabled, setCleanupEnabled] = React.useState(() => {
         try {
             return localStorage.getItem(BLOCK_CLEANUP_ENABLED_KEY) === 'true';
@@ -131,6 +140,16 @@ const ExperimentalFeaturesMenu = () => {
                 />
             </div>
             <Submenu place="right">
+                <MenuItem onClick={toggleBlockText}>
+                    <span>积木文本互转</span>
+                    <span>{blockTextEnabled ? ' ✓' : ''}</span>
+                </MenuItem>
+                <MenuItem onClick={() => window.__wwhBlockTextTools && window.__wwhBlockTextTools.import()}>
+                    <span>导入积木文本</span>
+                </MenuItem>
+                <MenuItem onClick={() => window.__wwhBlockTextTools && window.__wwhBlockTextTools.exportAll()}>
+                    <span>导出当前角色积木</span>
+                </MenuItem>
                 <MenuItem onClick={toggleCleanup}>
                     <span>清理多余积木</span>
                     <span>{cleanupEnabled ? ' ✓' : ''}</span>
