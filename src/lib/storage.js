@@ -1,6 +1,7 @@
 import ScratchStorage from '@turbowarp/scratch-storage';
 
 import defaultProject from './default-project';
+import offlineAssetIds from './offline-assets.json';
 
 /**
  * Wrapper for ScratchStorage which adds default web sources.
@@ -55,6 +56,11 @@ class Storage extends ScratchStorage {
         this.assetHost = assetHost;
     }
     getAssetGetConfig (asset) {
+        // The ZIP build includes verified Scratch library assets. Only those known
+        // IDs use local files; projects and other assets keep the normal network URL.
+        if (process.env.WWARP_OFFLINE_BUNDLE && offlineAssetIds.indexOf(asset.assetId) !== -1) {
+            return `./offline-assets/${asset.assetId}.${asset.dataFormat}`;
+        }
         return `${this.assetHost}/internalapi/asset/${asset.assetId}.${asset.dataFormat}/get/`;
     }
     getAssetCreateConfig (asset) {
