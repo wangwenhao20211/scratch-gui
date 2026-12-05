@@ -1,6 +1,8 @@
 const BLOCK_TEXT_ENABLED_KEY = 'wwh:experimental-block-text';
 const BLOCK_TEXT_FORMAT = 'wwh.twscript';
-const BLOCK_TEXT_HEADER = 'TWScript/1';
+const BLOCK_TEXT_HEADER = 'TWScript/2';
+const LEGACY_BLOCK_TEXT_HEADER = 'TWScript/1';
+const BLOCK_TEXT_DATA_MARKER = '---TWScript-DATA---';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 
@@ -153,6 +155,78 @@ const collectBlockComments = (blocks, vm) => {
     return comments;
 };
 
+
+const getBlockInputChild = (block, name, blockById) => {
+    const input = block.inputs && block.inputs[name];
+    if (!input) return null;
+    const ids = Array.isArray(input) ? input.slice(1) : [input.block, input.shadow];
+    for (const id of ids) {
+        if (typeof id === 'string' && blockById[id]) return blockById[id];
+    }
+    return null;
+};
+const getBlockInputValue = (block, name, blockById) => {
+    const child = getBlockInputChild(block, name, blockById);
+    if (!child) return '';
+    const fields = Object.values(child.fields || {});
+    return fields.length ? String(fields[0].value) : '';
+};
+const renderReadableStacks = (rootIds, blocks) => {
+    const byId = Object.create(null);
+    blocks.forEach(block => { byId[block.id] = block; });
+    const lines = [];
+    const visited = new Set();
+    const value = (block, name) => getBlockInputValue(block, name, byId);
+    const field = (block, name) => {
+        const item = block.fields && block.fields[name];
+        return item && item.value !== undefined ? String(item.value) : '';
+    };
+    const quote = text => JSON.stringify(String(text));
+    const format = block => {
+        const op = block.opcode;
+        const templates = {
+            event_whenflagclicked: () => '当绿旗被点击',
+            event_whenkeypressed: () => '当按下 ' + field(block, 'KEY_OPTION') + ' 键',
+            event_whenthisspriteclicked: () => '当角色被点击',
+            motion_movesteps: () => '移动 ' + value(block, 'STEPS') + ' 步',
+            motion_turnright: () => '右转 ' + value(block, 'DEGREES') + ' 度',
+            motion_turnleft: () => '左转 ' + value(block, 'DEGREES') + ' 度',
+            motion_gotoxy: () => '移动到 x: ' + value(block, 'X') + ' y: ' + value(block, 'Y'),
+            looks_say: () => '说 ' + quote(value(block, 'MESSAGE')),
+            looks_think: () => '思考 ' + quote(value(block, 'MESSAGE')),
+            control_repeat: () => '重复执行 ' + value(block, 'TIMES') + ' 次',
+            control_forever: () => '重复执行直到停止',
+            control_if: () => '如果 ' + value(block, 'CONDITION') + ' 那么',
+            control_if_else: () => '如果 ' + value(block, 'CONDITION') + ' 那么，否则',
+            control_wait: () => '等待 ' + value(block, 'DURATION') + ' 秒',
+            data_setvariableto: () => '将变量 [' + field(block, 'VARIABLE') + '] 设为 ' + value(block, 'VALUE'),
+            data_changevariableby: () => '将变量 [' + field(block, 'VARIABLE') + '] 增加 ' + value(block, 'VALUE')
+        };
+        if (templates[op]) return templates[op]();
+        const fields = Object.keys(block.fields || {}).map(name =>
+            name + '=' + quote(block.fields[name].value)
+        );
+        return '积木 ' + quote(op) + (fields.length ? '（' + fields.join('，') + '）' : '');
+    };
+    const render = (id, depth) => {
+        while (id && byId[id] && !visited.has(id)) {
+            const block = byId[id];
+            visited.add(id);
+            lines.push('    '.repeat(depth) + format(block));
+            Object.keys(block.inputs || {}).filter(name => /^SUBSTACK/.test(name)).forEach(name => {
+                const child = getBlockInputChild(block, name, byId);
+                if (child) render(child.id, depth + 1);
+            });
+            id = block.next;
+        }
+    };
+    rootIds.forEach((id, index) => {
+        if (index) lines.push('');
+        render(id, 0);
+    });
+    return lines.join('\n');
+};
+
 const buildBlockText = async (roots, vm) => {
     const blocks = getBlockModels(roots, vm);
     await assertPortableExtensions(blocks, vm);
@@ -171,7 +245,8 @@ const buildBlockText = async (roots, vm) => {
         comments: collectBlockComments(payloadBlocks, vm)
     };
 
-    const text = BLOCK_TEXT_HEADER + '\n' + JSON.stringify(document, null, 2);
+    const readable = renderReadableStacks(document.rootIds, payloadBlocks);
+    const text = BLOCK_TEXT_HEADER + '\n' + readable + '\n' + BLOCK_TEXT_DATA_MARKER + '\n' + JSON.stringify(document, null, 2);
     if (text.length > 5 * 1024 * 1024) {
         throw new Error('导出的积木文本超过 5 MB，已停止导出。');
     }
@@ -186,12 +261,20 @@ const parseBlockText = source => {
         throw new Error('积木文本超过 5 MB，已停止检查。');
     }
     const lines = source.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
-    if (lines[0].trim() !== BLOCK_TEXT_HEADER) {
+    const header = lines[0].trim();
+    let jsonLines;
+    if (header === BLOCK_TEXT_HEADER) {
+        const marker = lines.indexOf(BLOCK_TEXT_DATA_MARKER);
+        if (marker < 0) throw new Error('中文积木文本缺少数据区，无法还原积木。');
+        jsonLines = lines.slice(marker + 1);
+    } else if (header === LEGACY_BLOCK_TEXT_HEADER) {
+        jsonLines = lines.slice(1);
+    } else {
         throw new Error('文本格式不正确。首行必须是 ' + BLOCK_TEXT_HEADER + '。');
     }
     let document;
     try {
-        document = JSON.parse(lines.slice(1).join('\n'));
+        document = JSON.parse(jsonLines.join('\n'));
     } catch (error) {
         throw new Error('文本内容不是有效的 TWScript：' + error.message);
     }
