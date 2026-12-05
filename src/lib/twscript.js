@@ -718,7 +718,11 @@ const makeParser = (vm, definitions, variables) => {
             const binary = splitBinaryExpression(inner);
             if (binary) {
                 const child = makeBlock(binary.opcode, parent.id, false);
-                const names = ['operator_add', 'operator_subtract', 'operator_multiply', 'operator_divide', 'operator_mod'].indexOf(binary.opcode) !== -1 ?
+                const numericOperators = [
+                    'operator_add', 'operator_subtract', 'operator_multiply',
+                    'operator_divide', 'operator_mod'
+                ];
+                const names = numericOperators.indexOf(binary.opcode) !== -1 ?
                     ['NUM1', 'NUM2'] : ['OPERAND1', 'OPERAND2'];
                 parseExpression(binary.left, child, names[0]);
                 parseExpression(binary.right, child, names[1]);
@@ -1143,7 +1147,10 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
                 cursor = body.next;
                 continue;
             }
-            if (!generic && ['control_repeat', 'control_forever', 'control_if', 'control_if_else'].indexOf(block.opcode) !== -1) {
+            const controlBlocks = [
+                'control_repeat', 'control_forever', 'control_if', 'control_if_else'
+            ];
+            if (!generic && controlBlocks.indexOf(block.opcode) !== -1) {
                 const firstBranch = block.inputs.SUBSTACK;
                 const branchName = firstBranch && (firstBranch.block || firstBranch.shadow) ?
                     'SUBSTACK2' : 'SUBSTACK';
