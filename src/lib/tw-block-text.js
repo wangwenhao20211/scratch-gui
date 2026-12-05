@@ -880,6 +880,8 @@ const installBlockTextTools = (ScratchBlocks, workspace, vm, openModal) => {
 
     window.__wwhBlockTextTools = {
         import: () => openModal('import', {}),
+        getLocale: () => vm.getLocale(),
+        exportStack: roots => exportRoots(roots),
         exportAll: () => {
             const roots = workspace.getTopBlocks(true);
             if (!roots.length) {
@@ -902,11 +904,15 @@ const installBlockTextTools = (ScratchBlocks, workspace, vm, openModal) => {
         if (isEnabled()) {
             contextMenu.show = function (event, options, rtl) {
                 options.push({
-                    text: /^zh/i.test(vm.getLocale()) ? '导出积木为文本' : 'Export block as text',
+                    text: /^zh/i.test(window.__wwhBlockTextTools.getLocale()) ?
+                        '导出积木为文本' : 'Export block as text',
                     enabled: true,
                     callback: () => {
                         const root = getRootBlock(block);
-                        if (root) exportRoots([root]);
+                        const currentTools = window.__wwhBlockTextTools;
+                        if (root && currentTools && currentTools.exportStack) {
+                            currentTools.exportStack([root]);
+                        }
                     }
                 });
                 return originalShow.call(this, event, options, rtl);
