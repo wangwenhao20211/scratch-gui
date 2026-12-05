@@ -186,7 +186,7 @@ const formatExpression = (block, byId, depth) => {
     if (opcode === 'text') return JSON.stringify(field('TEXT'));
     if (opcode === 'colour_picker') return JSON.stringify(field('COLOUR'));
     if (opcode === 'data_variable') return '[' + field('VARIABLE') + ']';
-    if (/^[a-zA-Z0-9]+_menu_[a-zA-Z0-9_]+$/.test(opcode)) {
+    if (/^[a-zA-Z0-9_-]+_menu_[a-zA-Z0-9_]+$/.test(opcode)) {
         const menuField = Object.keys(block.fields || {})[0];
         return JSON.stringify(menuField ? field(menuField) : '');
     }
@@ -273,6 +273,7 @@ const formatExtensionBlock = (block, byId, context, vm) => {
     const metadata = extensionBlockInfo(vm, block.opcode);
     if (!metadata) return null;
     const info = metadata.info;
+    if (info.isDynamic || (block.mutation && block.mutation.blockInfo)) return null;
     const names = extensionArgumentNames(metadata);
     const args = [];
     names.forEach(name => {
@@ -646,8 +647,7 @@ const makeParser = (vm, definitions, variables) => {
                 return;
             }
             if (argInfo.menu && menuInfo && menuInfo.acceptReporters) {
-                const child = makeBlock(opcode.slice(0, opcode.indexOf('_')) +
-                    '_menu_' + argInfo.menu, block.id, false);
+                const child = makeBlock(metadata.category.id + '_menu_' + argInfo.menu, block.id, false);
                 let value = rawValue;
                 if (value[0] === '"') {
                     try { value = JSON.parse(value); } catch (error) { /* keep source value */ }
