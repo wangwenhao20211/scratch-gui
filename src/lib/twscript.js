@@ -139,6 +139,13 @@ const formatLiteral = value => {
     return JSON.stringify(text);
 };
 
+const isHatBlock = (block, vm) => {
+    if (!block) return false;
+    if (block.opcode === 'procedures_definition' || block.opcode.indexOf('event_when') === 0) return true;
+    const hats = vm && vm.runtime && vm.runtime._hats;
+    return Boolean(hats && hats[block.opcode]);
+};
+
 const formatExpression = (block, byId, depth) => {
     if (!block || depth > 40 || hasShadowFallback(block)) return null;
     const opcode = block.opcode;
@@ -318,6 +325,10 @@ const renderScriptStack = (id, depth, byId, lines, visited, context, vm) => {
         const natural = extension || formatCoreBlock(block, byId);
         if (natural === null) {
             renderGenericStack(id, depth, byId, lines, visited, false);
+            if (isHatBlock(block, vm) && block.next) {
+                renderScriptStack(block.next, depth + 1, byId, lines, visited, context, vm);
+                return;
+            }
             id = block.next;
             continue;
         }
@@ -348,6 +359,10 @@ const renderScriptStack = (id, depth, byId, lines, visited, context, vm) => {
                     renderScriptStack(second, depth + 1, byId, lines, visited, context, vm);
                 }
             }
+        }
+        if (isHatBlock(block, vm) && block.next) {
+            renderScriptStack(block.next, depth + 1, byId, lines, visited, context, vm);
+            return;
         }
         id = block.next;
     }
@@ -736,7 +751,7 @@ const makeParser = (vm, definitions, variables) => {
     };
 
     return {
-        blocks, variables, extensionAliases, makeBlock, setField, connectInput,
+        blocks, byId, variables, extensionAliases, makeBlock, setField, connectInput,
         parseExpression, createExtensionBlock, parseNatural
     };
 };
@@ -955,6 +970,18 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
                 cursor++;
                 const branch = connectStack(cursor, indent + 4, block, 'SUBSTACK2', false);
                 cursor = branch.next;
+                continue;
+            }
+            if (isHatBlock(block, vm)) {
+                const body = connectStack(cursor, indent + 4, null, null, false);
+                if (!body.roots.length) throw new Error('事件积木的内部脚本栈为空。');
+                const firstBodyBlock = parser.byId[body.roots[0]];
+                block.next = firstBodyBlock.id;
+                firstBodyBlock.parent = block.id;
+                firstBodyBlock.topLevel = false;
+                delete firstBodyBlock.x;
+                delete firstBodyBlock.y;
+                cursor = body.next;
                 continue;
             }
             if (!generic && ['control_repeat', 'control_forever', 'control_if', 'control_if_else'].indexOf(block.opcode) !== -1) {
