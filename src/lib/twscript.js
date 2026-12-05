@@ -86,9 +86,25 @@ const scriptIdentifier = (value, fallback) => {
     return identifier || String(fallback || 'extension').replace(/[^A-Za-z0-9_]/g, '') || 'extension';
 };
 
+const CORE_BLOCK_PREFIXES = [
+    'argument', 'colour', 'control', 'data', 'event', 'looks',
+    'math', 'motion', 'operator', 'procedures', 'sensing', 'sound'
+];
+
+const isCoreOpcode = opcode => CORE_BLOCK_PREFIXES.some(prefix =>
+    opcode.indexOf(prefix + '_') === 0
+);
+
+const getExtensionForOpcode = (opcode, extensions) => extensions
+    .filter(extension => opcode.indexOf(extension.id + '_') === 0)
+    .sort((a, b) => b.id.length - a.id.length)[0] || null;
+
 const makeExtensionContext = (usedBlocks, loadedExtensions, vm) => {
     const usedExtensions = loadedExtensions.filter(extension =>
-        usedBlocks.some(block => block.opcode && block.opcode.indexOf(extension.id + '_') === 0)
+        usedBlocks.some(block => {
+            const owner = getExtensionForOpcode(block.opcode || '', loadedExtensions);
+            return owner && owner.id === extension.id;
+        })
     );
     const namespaces = Object.create(null);
     const aliases = Object.create(null);
@@ -96,7 +112,10 @@ const makeExtensionContext = (usedBlocks, loadedExtensions, vm) => {
     usedExtensions.forEach(extension => {
         const id = extension.id;
         const extensionCategory = (vm.runtime._blockInfo || []).find(category => category.id === id);
-        const namespaceBase = scriptIdentifier(extensionCategory && extensionCategory.name || extension.name, id);
+        if (!extensionCategory || typeof extensionCategory.name !== 'string' || !extensionCategory.name.trim()) {
+            throw new Error('无法读取扩展“' + id + '”当前语言的名称，请重新加载扩展后再导出。');
+        }
+        const namespaceBase = scriptIdentifier(extensionCategory.name, id);
         let namespace = namespaceBase;
         let suffix = 2;
         while (Object.prototype.hasOwnProperty.call(namespaces, namespace)) {
@@ -105,17 +124,28 @@ const makeExtensionContext = (usedBlocks, loadedExtensions, vm) => {
         namespaces[namespace] = id;
         const source = extension.builtin || !extension.url ? 'builtin://' + id : extension.url;
         imports.push('import ' + id + ' (as ' + namespace + ') from ' + JSON.stringify(source));
-        const usedOpcodes = usedBlocks.filter(block => block.opcode.indexOf(id + '_') === 0)
-            .map(block => block.opcode).filter((opcode, index, all) => all.indexOf(opcode) === index);
+        const usedOpcodes = usedBlocks.filter(block => {
+            const owner = getExtensionForOpcode(block.opcode || '', loadedExtensions);
+            return owner && owner.id === id;
+        }).map(block => block.opcode)
+            .filter((opcode, index, all) => all.indexOf(opcode) === index);
         const aliasUsed = Object.create(null);
         usedOpcodes.forEach(opcode => {
             const localOpcode = opcode.slice(id.length + 1);
             const blockInfo = extension.blocks.find(block =>
                 block.opcode === localOpcode || block.opcode === opcode
             );
-            if (!blockInfo) return;
+            if (!blockInfo) {
+                throw new Error('扩展“' + id + '”没有积木定义“' + opcode + '”，无法导出。');
+            }
             const runtimeInfo = extensionBlockInfo(vm, opcode);
-            const localizedText = localizedExtensionBlockText(runtimeInfo, blockInfo.text);
+            if (!runtimeInfo || !runtimeInfo.json) {
+                throw new Error('无法读取扩展积木“' + opcode + '”当前语言的 i18n 文案，请重新加载扩展后再导出。');
+            }
+            const localizedText = localizedExtensionBlockText(runtimeInfo, '');
+            if (!localizedText || !localizedText.trim()) {
+                throw new Error('扩展积木“' + opcode + '”没有可用的当前语言名称，无法生成别名。');
+            }
             const aliasBase = scriptIdentifier(localizedText, localOpcode);
             let alias = aliasBase;
             let index = 2;
@@ -373,6 +403,13 @@ const renderTWScript = async (document, vm) => {
         Object.assign({}, extension, {blocks: extension.blocks || []})
     );
     const context = makeExtensionContext(document.blocks, loadedExtensions, vm);
+    const missingExtensionBlocks = document.blocks.filter(block =>
+        !isCoreOpcode(block.opcode) && !context.aliases[block.opcode]
+    );
+    if (missingExtensionBlocks.length) {
+        throw new Error('以下扩展积木没有已加载的扩展或当前语言定义，请先手动加载扩展后再导出：' +
+            missingExtensionBlocks.map(block => block.opcode).join('、'));
+    }
     const byId = Object.create(null);
     document.blocks.forEach(block => { byId[block.id] = block; });
     const lines = [HEADER];
