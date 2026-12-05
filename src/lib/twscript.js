@@ -44,6 +44,36 @@ const argumentNames = text => {
     return names;
 };
 
+const extensionArgumentNames = metadata => {
+    const info = metadata.info || {};
+    const names = [];
+    const argumentMap = info.arguments || {};
+    const argumentKeys = Object.keys(metadata.json || {})
+        .filter(key => /^args[0-9]+$/.test(key))
+        .sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+    argumentKeys.forEach(key => {
+        (metadata.json[key] || []).forEach(argument => {
+            if (argument && argument.name &&
+                Object.prototype.hasOwnProperty.call(argumentMap, argument.name) &&
+                names.indexOf(argument.name) === -1) {
+                names.push(argument.name);
+            }
+        });
+    });
+    return names.length ? names : argumentNames(info.text);
+};
+
+const localizedExtensionBlockText = (metadata, fallback) => {
+    if (metadata && metadata.json) {
+        const messageKeys = Object.keys(metadata.json)
+            .filter(key => /^message[0-9]+$/.test(key))
+            .sort((a, b) => Number(a.slice(7)) - Number(b.slice(7)));
+        const text = messageKeys.map(key => String(metadata.json[key]).replace(/%[0-9]+/g, ' ')).join(' ');
+        if (text.trim()) return text;
+    }
+    return fallback;
+};
+
 const scriptIdentifier = (value, fallback) => {
     const identifier = String(value || '')
         .replace(/\[[^\]]+\]/g, '')
@@ -51,7 +81,7 @@ const scriptIdentifier = (value, fallback) => {
     return identifier || String(fallback || 'extension').replace(/[^A-Za-z0-9_]/g, '') || 'extension';
 };
 
-const makeExtensionContext = (usedBlocks, loadedExtensions) => {
+const makeExtensionContext = (usedBlocks, loadedExtensions, vm) => {
     const usedExtensions = loadedExtensions.filter(extension =>
         usedBlocks.some(block => block.opcode && block.opcode.indexOf(extension.id + '_') === 0)
     );
@@ -60,7 +90,8 @@ const makeExtensionContext = (usedBlocks, loadedExtensions) => {
     const imports = [];
     usedExtensions.forEach(extension => {
         const id = extension.id;
-        const namespaceBase = scriptIdentifier(extension.name, id);
+        const extensionCategory = (vm.runtime._blockInfo || []).find(category => category.id === id);
+        const namespaceBase = scriptIdentifier(extensionCategory && extensionCategory.name || extension.name, id);
         let namespace = namespaceBase;
         let suffix = 2;
         while (Object.prototype.hasOwnProperty.call(namespaces, namespace)) {
@@ -78,7 +109,10 @@ const makeExtensionContext = (usedBlocks, loadedExtensions) => {
                 block.opcode === localOpcode || block.opcode === opcode
             );
             if (!blockInfo) return;
-            const aliasBase = scriptIdentifier(blockInfo.text, localOpcode);
+            const runtimeInfo = extensionBlockInfo(vm, opcode);
+            const localizedText = typeof blockInfo.text === 'string' && blockInfo.text !== opcode ?
+                blockInfo.text : localizedExtensionBlockText(runtimeInfo, blockInfo.text);
+            const aliasBase = scriptIdentifier(localizedText, localOpcode);
             let alias = aliasBase;
             let index = 2;
             while (aliasUsed[alias]) alias = aliasBase + '_' + index++;
@@ -196,7 +230,7 @@ const formatExtensionBlock = (block, byId, context, vm) => {
     const metadata = extensionBlockInfo(vm, block.opcode);
     if (!metadata) return null;
     const info = metadata.info;
-    const names = argumentNames(alias.text);
+    const names = extensionArgumentNames(metadata);
     const args = [];
     names.forEach(name => {
         const argInfo = info.arguments && info.arguments[name] || {};
@@ -318,7 +352,7 @@ const renderTWScript = async (document, vm) => {
     const loadedExtensions = (await vm.getLoadedExtensions()).map(extension =>
         Object.assign({}, extension, {blocks: extension.blocks || []})
     );
-    const context = makeExtensionContext(document.blocks, loadedExtensions);
+    const context = makeExtensionContext(document.blocks, loadedExtensions, vm);
     const byId = Object.create(null);
     document.blocks.forEach(block => { byId[block.id] = block; });
     const lines = [HEADER];
@@ -516,7 +550,7 @@ const makeParser = (vm, definitions, variables) => {
         const metadata = extensionBlockInfo(vm, opcode);
         if (!metadata) return block;
         const info = metadata.info;
-        const names = argumentNames(info.text);
+        const names = extensionArgumentNames(metadata);
         const argumentTypes = info.arguments || {};
         const valueArgs = names.filter(name =>
             String(argumentTypes[name] && argumentTypes[name].type || '').toLowerCase() !== 'image'
