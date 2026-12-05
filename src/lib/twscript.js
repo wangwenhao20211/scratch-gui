@@ -1,5 +1,12 @@
 const HEADER = 'TWScript/3';
 
+const hasOnlyKeys = (record, allowed) => Object.keys(record || {})
+    .every(name => allowed.indexOf(name) !== -1);
+
+const hasFields = (block, names) => names.every(name =>
+    Object.prototype.hasOwnProperty.call(block.fields || {}, name)
+);
+
 const getField = (block, name) => {
     const field = block && block.fields && block.fields[name];
     return field && field.value !== undefined ? String(field.value) : '';
@@ -181,14 +188,29 @@ const formatExpression = (block, byId, depth) => {
     const opcode = block.opcode;
     const field = name => getField(block, name);
     if (['math_number', 'math_angle', 'math_positive_number', 'math_whole_number'].indexOf(opcode) !== -1) {
+        if (!hasOnlyKeys(block.inputs, []) || !hasOnlyKeys(block.fields, ['NUM']) ||
+            !hasFields(block, ['NUM'])) return null;
         return field('NUM') || '0';
     }
-    if (opcode === 'text') return JSON.stringify(field('TEXT'));
-    if (opcode === 'colour_picker') return JSON.stringify(field('COLOUR'));
-    if (opcode === 'data_variable') return '[' + field('VARIABLE') + ']';
+    if (opcode === 'text') {
+        if (!hasOnlyKeys(block.inputs, []) || !hasOnlyKeys(block.fields, ['TEXT']) ||
+            !hasFields(block, ['TEXT'])) return null;
+        return JSON.stringify(field('TEXT'));
+    }
+    if (opcode === 'colour_picker') {
+        if (!hasOnlyKeys(block.inputs, []) || !hasOnlyKeys(block.fields, ['COLOUR']) ||
+            !hasFields(block, ['COLOUR'])) return null;
+        return JSON.stringify(field('COLOUR'));
+    }
+    if (opcode === 'data_variable') {
+        if (!hasOnlyKeys(block.inputs, []) || !hasOnlyKeys(block.fields, ['VARIABLE']) ||
+            !hasFields(block, ['VARIABLE'])) return null;
+        return '[' + field('VARIABLE') + ']';
+    }
     if (/^[a-zA-Z0-9_-]+_menu_[a-zA-Z0-9_]+$/.test(opcode)) {
-        const menuField = Object.keys(block.fields || {})[0];
-        return JSON.stringify(menuField ? field(menuField) : '');
+        const fields = Object.keys(block.fields || {});
+        if (!hasOnlyKeys(block.inputs, []) || fields.length !== 1) return null;
+        return JSON.stringify(field(fields[0]));
     }
     const binary = {
         operator_add: '+',
@@ -203,23 +225,28 @@ const formatExpression = (block, byId, depth) => {
         operator_or: '或'
     };
     if (binary[opcode]) {
-        const left = formatExpression(getInputChild(block, 'NUM1', byId) ||
-            getInputChild(block, 'OPERAND1', byId), byId, depth + 1);
-        const right = formatExpression(getInputChild(block, 'NUM2', byId) ||
-            getInputChild(block, 'OPERAND2', byId), byId, depth + 1);
+        const numericOperator = ['operator_add', 'operator_subtract', 'operator_multiply',
+            'operator_divide', 'operator_mod'].indexOf(opcode) !== -1;
+        const inputNames = numericOperator ? ['NUM1', 'NUM2'] : ['OPERAND1', 'OPERAND2'];
+        if (!hasOnlyKeys(block.inputs, inputNames) || !hasOnlyKeys(block.fields, [])) return null;
+        const left = formatExpression(getInputChild(block, inputNames[0], byId), byId, depth + 1);
+        const right = formatExpression(getInputChild(block, inputNames[1], byId), byId, depth + 1);
         if (left === null || right === null) return null;
         return '(' + left + ' ' + binary[opcode] + ' ' + right + ')';
     }
     if (opcode === 'operator_not') {
+        if (!hasOnlyKeys(block.inputs, ['OPERAND']) || !hasOnlyKeys(block.fields, [])) return null;
         const value = formatExpression(getInputChild(block, 'OPERAND', byId), byId, depth + 1);
         return value === null ? null : '非 ' + value;
     }
     if (opcode === 'operator_random') {
+        if (!hasOnlyKeys(block.inputs, ['FROM', 'TO']) || !hasOnlyKeys(block.fields, [])) return null;
         const from = formatExpression(getInputChild(block, 'FROM', byId), byId, depth + 1);
         const to = formatExpression(getInputChild(block, 'TO', byId), byId, depth + 1);
         return from === null || to === null ? null : '随机(' + from + ', ' + to + ')';
     }
     if (opcode === 'operator_join') {
+        if (!hasOnlyKeys(block.inputs, ['STRING1', 'STRING2']) || !hasOnlyKeys(block.fields, [])) return null;
         const first = formatExpression(getInputChild(block, 'STRING1', byId), byId, depth + 1);
         const second = formatExpression(getInputChild(block, 'STRING2', byId), byId, depth + 1);
         return first === null || second === null ? null : '连接(' + first + ', ' + second + ')';
@@ -256,13 +283,48 @@ const formatCoreBlock = (block, byId) => {
     const result = templates[block.opcode] ? templates[block.opcode]() : null;
     if (result === null) return null;
     const allowedInputs = {
+        event_whenflagclicked: [],
+        event_whenkeypressed: [],
+        event_whenthisspriteclicked: [],
+        event_whenstageclicked: [],
+        motion_movesteps: ['STEPS'],
+        motion_turnright: ['DEGREES'],
+        motion_turnleft: ['DEGREES'],
+        motion_gotoxy: ['X', 'Y'],
+        looks_say: ['MESSAGE'],
+        looks_think: ['MESSAGE'],
         control_repeat: ['TIMES', 'SUBSTACK'],
         control_forever: ['SUBSTACK'],
         control_if: ['CONDITION', 'SUBSTACK'],
-        control_if_else: ['CONDITION', 'SUBSTACK', 'SUBSTACK2']
+        control_if_else: ['CONDITION', 'SUBSTACK', 'SUBSTACK2'],
+        control_wait: ['DURATION'],
+        data_setvariableto: ['VALUE'],
+        data_changevariableby: ['VALUE']
     };
-    const expected = allowedInputs[block.opcode] || [];
-    if (Object.keys(block.inputs || {}).some(name => expected.indexOf(name) === -1)) return null;
+    const allowedFields = {
+        event_whenflagclicked: [],
+        event_whenkeypressed: ['KEY_OPTION'],
+        event_whenthisspriteclicked: [],
+        event_whenstageclicked: [],
+        motion_movesteps: [],
+        motion_turnright: [],
+        motion_turnleft: [],
+        motion_gotoxy: [],
+        looks_say: [],
+        looks_think: [],
+        control_repeat: [],
+        control_forever: [],
+        control_if: [],
+        control_if_else: [],
+        control_wait: [],
+        data_setvariableto: ['VARIABLE'],
+        data_changevariableby: ['VARIABLE']
+    };
+    const expectedInputs = allowedInputs[block.opcode] || [];
+    const expectedFields = allowedFields[block.opcode] || [];
+    if (!hasOnlyKeys(block.inputs, expectedInputs) ||
+        !hasOnlyKeys(block.fields, expectedFields) ||
+        !hasFields(block, expectedFields)) return null;
     return result;
 };
 
@@ -273,8 +335,22 @@ const formatExtensionBlock = (block, byId, context, vm) => {
     const metadata = extensionBlockInfo(vm, block.opcode);
     if (!metadata) return null;
     const info = metadata.info;
-    if (info.isDynamic || (block.mutation && block.mutation.blockInfo)) return null;
+    if (info.isDynamic || block.mutation) return null;
     const names = extensionArgumentNames(metadata);
+    const argumentTypes = info.arguments || {};
+    const expectedInputs = [];
+    const expectedFields = [];
+    names.forEach(name => {
+        const argInfo = argumentTypes[name] || {};
+        if (String(argInfo.type || '').toLowerCase() === 'image') return;
+        const menu = argInfo.menu && metadata.category.menuInfo &&
+            metadata.category.menuInfo[argInfo.menu];
+        if (argInfo.menu && menu && !menu.acceptReporters) expectedFields.push(name);
+        else expectedInputs.push(name);
+    });
+    getSubstackInputs(block).forEach(name => expectedInputs.push(name));
+    if (!hasOnlyKeys(block.inputs, expectedInputs) ||
+        !hasOnlyKeys(block.fields, expectedFields)) return null;
     const args = [];
     names.forEach(name => {
         const argInfo = info.arguments && info.arguments[name] || {};
