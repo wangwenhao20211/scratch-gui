@@ -56,13 +56,13 @@ const getUsedExtensions = (blocks, extensions) => {
     const ids = new Set();
     blocks.forEach(block => {
         const opcode = block && block.opcode;
-        if (!opcode) return;
-        extensions.forEach(extension => {
-            if (opcode.indexOf(extension.id + '_') === 0 && !ids.has(extension.id)) {
-                ids.add(extension.id);
-                used.push(extension);
-            }
-        });
+        if (!opcode || isCoreOpcode(opcode)) return;
+        const owner = extensions.filter(extension => opcode.indexOf(extension.id + '_') === 0)
+            .sort((a, b) => b.id.length - a.id.length)[0];
+        if (owner && !ids.has(owner.id)) {
+            ids.add(owner.id);
+            used.push(owner);
+        }
     });
     return used;
 };
