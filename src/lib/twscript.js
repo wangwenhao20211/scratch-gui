@@ -110,8 +110,7 @@ const makeExtensionContext = (usedBlocks, loadedExtensions, vm) => {
             );
             if (!blockInfo) return;
             const runtimeInfo = extensionBlockInfo(vm, opcode);
-            const localizedText = typeof blockInfo.text === 'string' && blockInfo.text !== opcode ?
-                blockInfo.text : localizedExtensionBlockText(runtimeInfo, blockInfo.text);
+            const localizedText = localizedExtensionBlockText(runtimeInfo, blockInfo.text);
             const aliasBase = scriptIdentifier(localizedText, localOpcode);
             let alias = aliasBase;
             let index = 2;
@@ -253,7 +252,7 @@ const formatExtensionBlock = (block, byId, context, vm) => {
         args.push(expression);
     });
     if (args.some(value => value === null)) return null;
-    return alias.namespace + '.' + alias.alias + '(' + args.join(', ') + ')';
+    return alias.namespace + '.' + alias.alias + (args.length ? '(' + args.join(', ') + ')' : '');
 };
 
 const getSubstackInputs = block => Object.keys(block.inputs || {})
@@ -397,6 +396,15 @@ const makeParser = (vm, definitions, variables) => {
             shadow: false,
             topLevel: Boolean(topLevel)
         };
+        const coreBranches = {
+            control_repeat: ['SUBSTACK'],
+            control_forever: ['SUBSTACK'],
+            control_if: ['SUBSTACK'],
+            control_if_else: ['SUBSTACK', 'SUBSTACK2']
+        }[opcode] || [];
+        coreBranches.forEach(name => {
+            block.inputs[name] = {block: null, shadow: null};
+        });
         if (topLevel) {
             block.x = 40;
             block.y = 40;
@@ -552,6 +560,10 @@ const makeParser = (vm, definitions, variables) => {
         const info = metadata.info;
         const names = extensionArgumentNames(metadata);
         const argumentTypes = info.arguments || {};
+        for (let branchIndex = 0; branchIndex < (Number(info.branchCount) || 0); branchIndex++) {
+            const branchName = 'SUBSTACK' + (branchIndex > 0 ? branchIndex + 1 : '');
+            block.inputs[branchName] = {block: null, shadow: null};
+        }
         const valueArgs = names.filter(name =>
             String(argumentTypes[name] && argumentTypes[name].type || '').toLowerCase() !== 'image'
         );
@@ -732,8 +744,8 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
     const variables = [];
     const comments = [];
     let firstCodeLine = 1;
-    const importPattern = /^import ([A-Za-z0-9_-]+) \(as ([^\s)]+)\) from ("(?:[^"\\]|\\.)*")$/;
-    const definitionPattern = /^def ([A-Za-z0-9_-]+):([^\s]+)$/;
+    const importPattern = /^import ([A-Za-z0-9_-]+) \\(as ([A-Za-z0-9_\\u3400-\\u9fff]+)\\) from (\"(?:[^\"\\\\]|\\\\.)*\")$/;
+    const definitionPattern = /^def ([A-Za-z0-9_-]+):([A-Za-z0-9_\\u3400-\\u9fff]+)$/;
     while (firstCodeLine < rawLines.length) {
         const text = rawLines[firstCodeLine].trim();
         if (!text) {
@@ -838,12 +850,12 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
         } else {
             block = parser.parseNatural(text, parent && parent.id, topLevel);
             if (!block) {
-                const extensionMatch = text.match(/^([^\s.]+)\.([^\s(]+)\((.*)\)$/);
+                const extensionMatch = text.match(/^([^\\s.]+)\\.([^\\s(.]+)(?:\\((.*)\\))?$/);
                 if (!extensionMatch) throw new Error('第 ' + line.number + ' 行无法识别：' + text);
                 const definition = parser.extensionAliases[extensionMatch[1] + '.' + extensionMatch[2]];
                 if (!definition) throw new Error('没有定义扩展积木别名：' + extensionMatch[1] + '.' + extensionMatch[2]);
                 const args = [];
-                const input = extensionMatch[3];
+                const input = extensionMatch[3] || '';
                 let start = 0;
                 let depth = 0;
                 let quote = '';
