@@ -27,6 +27,17 @@ const getBlockModels = (roots, vm) => {
     }).filter(Boolean);
     const models = [];
 
+    // The workspace can briefly expose incomplete next/input links while the VM
+    // already has the complete block graph. Use parent links as a second,
+    // authoritative way to collect every descendant of each selected root.
+    const childrenByParent = Object.create(null);
+    Object.keys(target.blocks._blocks).forEach(id => {
+        const model = target.blocks._blocks[id];
+        if (!model || typeof model.parent !== 'string') return;
+        if (!childrenByParent[model.parent]) childrenByParent[model.parent] = [];
+        childrenByParent[model.parent].push(id);
+    });
+
     while (pending.length) {
         const id = pending.pop();
         if (ids.has(id)) continue;
@@ -44,6 +55,8 @@ const getBlockModels = (roots, vm) => {
             if (typeof input.block === 'string') pending.push(input.block);
             if (typeof input.shadow === 'string') pending.push(input.shadow);
         });
+        // Recover children even when a next/input edge is missing or stale.
+        (childrenByParent[id] || []).forEach(childId => pending.push(childId));
     }
 
     if (!models.length) throw new Error('没有找到可导出的积木。');
