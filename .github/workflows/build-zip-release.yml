@@ -43,9 +43,13 @@ jobs:
           ZIP="scratch-gui-${TAG}.zip"
           (
             cd build
-            zip -r "../${ZIP}" .
+            # Source maps are only for debugging and are not needed at runtime.
+            zip -r "../${ZIP}" . -x '*.map'
           )
           unzip -Z1 "${ZIP}" | grep -Fxq "index.html"
+          # Verify every entry's CRC before allowing the ZIP to be published.
+          unzip -tq "${ZIP}"
+          sha256sum "${ZIP}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "zip=${ZIP}" >> "$GITHUB_OUTPUT"
 
@@ -57,4 +61,4 @@ jobs:
         run: |
           gh release create "$TAG" "$ZIP" \
             --title "Build $TAG" \
-            --notes "Automated build from ${{ inputs.ref }} (commit ${GITHUB_SHA}). The ZIP contains the website files with index.html at its root."
+            --notes "Automated build from ${{ inputs.ref }} (commit ${GITHUB_SHA}). The ZIP contains the website files with index.html at its root. Source maps are omitted; ZIP integrity is verified before publishing."
