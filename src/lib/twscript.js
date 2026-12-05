@@ -623,8 +623,8 @@ const makeParser = (vm, definitions, variables) => {
         if (!text) return attachLiteral(parent, inputName, '', preferredType || 'string');
         if (text === '真' || text === '假') {
             const child = makeBlock('operator_equals', parent.id, false);
-            attachLiteral(child, 'NUM1', 1, 'number');
-            attachLiteral(child, 'NUM2', text === '真' ? 1 : 0, 'number');
+            attachLiteral(child, 'OPERAND1', 1, 'number');
+            attachLiteral(child, 'OPERAND2', text === '真' ? 1 : 0, 'number');
             connectInput(parent, inputName, child, 'block');
             return child;
         }
