@@ -359,6 +359,10 @@ const formatExtensionBlock = (block, byId, context, vm) => {
             metadata.category.menuInfo[argInfo.menu];
         if (argInfo.menu && menu && !menu.acceptReporters) {
             const field = block.fields && block.fields[name];
+            if (!field && argInfo.defaultValue === undefined) {
+                args.push(null);
+                return;
+            }
             args.push(formatLiteral(field && field.value !== undefined ? field.value : argInfo.defaultValue));
             return;
         }
@@ -369,7 +373,7 @@ const formatExtensionBlock = (block, byId, context, vm) => {
             return;
         }
         const expression = child ? formatExpression(child, byId, 0) :
-            (argInfo.defaultValue !== undefined ? formatLiteral(argInfo.defaultValue) : '""');
+            (argInfo.defaultValue !== undefined ? formatLiteral(argInfo.defaultValue) : null);
         args.push(expression);
     });
     if (args.some(value => value === null)) return null;
@@ -618,6 +622,58 @@ const makeParser = (vm, definitions, variables) => {
         if (source.slice(start).trim()) result.push(source.slice(start).trim());
         return result;
     };
+    const splitBinaryExpression = source => {
+        const operators = [
+            [' 且 ', 'operator_and'],
+            [' 或 ', 'operator_or'],
+            [' == ', 'operator_equals'],
+            [' = ', 'operator_equals'],
+            [' < ', 'operator_lt'],
+            [' > ', 'operator_gt'],
+            [' + ', 'operator_add'],
+            [' - ', 'operator_subtract'],
+            [' * ', 'operator_multiply'],
+            [' / ', 'operator_divide'],
+            [' % ', 'operator_mod']
+        ];
+        let depth = 0;
+        let quote = '';
+        let escaped = false;
+        for (let index = 0; index < source.length; index++) {
+            const character = source[index];
+            if (quote) {
+                if (escaped) escaped = false;
+                else if (character === '\\') escaped = true;
+                else if (character === quote) quote = '';
+                continue;
+            }
+            if (character === '"' || character === "'") {
+                quote = character;
+                continue;
+            }
+            if (character === '(' || character === '[') {
+                depth++;
+                continue;
+            }
+            if (character === ')' || character === ']') {
+                depth--;
+                continue;
+            }
+            if (depth !== 0) continue;
+            const match = operators.find(([operator]) =>
+                source.slice(index, index + operator.length) === operator
+            );
+            if (match) {
+                return {
+                    left: source.slice(0, index).trim(),
+                    right: source.slice(index + match[0].length).trim(),
+                    opcode: match[1]
+                };
+            }
+        }
+        return null;
+    };
+
     const parseExpression = (source, parent, inputName, preferredType) => {
         const text = source.trim();
         if (!text) return attachLiteral(parent, inputName, '', preferredType || 'string');
@@ -659,25 +715,15 @@ const makeParser = (vm, definitions, variables) => {
         }
         if (text[0] === '(' && text[text.length - 1] === ')') {
             const inner = text.slice(1, -1).trim();
-            const operators = [
-                [' 且 ', 'operator_and'], [' 或 ', 'operator_or'],
-                [' == ', 'operator_equals'], [' = ', 'operator_equals'],
-                [' < ', 'operator_lt'], [' > ', 'operator_gt'],
-                [' + ', 'operator_add'], [' - ', 'operator_subtract'],
-                [' * ', 'operator_multiply'], [' / ', 'operator_divide'],
-                [' % ', 'operator_mod']
-            ];
-            for (const [operator, opcode] of operators) {
-                const parts = inner.split(operator);
-                if (parts.length === 2) {
-                    const child = makeBlock(opcode, parent.id, false);
-                    const names = ['operator_add', 'operator_subtract', 'operator_multiply', 'operator_divide', 'operator_mod'].indexOf(opcode) !== -1 ?
-                        ['NUM1', 'NUM2'] : ['OPERAND1', 'OPERAND2'];
-                    parseExpression(parts[0], child, names[0]);
-                    parseExpression(parts[1], child, names[1]);
-                    connectInput(parent, inputName, child, 'block');
-                    return child;
-                }
+            const binary = splitBinaryExpression(inner);
+            if (binary) {
+                const child = makeBlock(binary.opcode, parent.id, false);
+                const names = ['operator_add', 'operator_subtract', 'operator_multiply', 'operator_divide', 'operator_mod'].indexOf(binary.opcode) !== -1 ?
+                    ['NUM1', 'NUM2'] : ['OPERAND1', 'OPERAND2'];
+                parseExpression(binary.left, child, names[0]);
+                parseExpression(binary.right, child, names[1]);
+                connectInput(parent, inputName, child, 'block');
+                return child;
             }
         }
         if (text.indexOf('非 ') === 0) {
