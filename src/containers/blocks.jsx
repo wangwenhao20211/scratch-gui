@@ -46,6 +46,7 @@ import {findTopBlock} from '../lib/backpack/code-payload.js';
 import {gentlyRequestPersistentStorage} from '../lib/tw-persistent-storage.js';
 import {installBlockCleanupMenu} from '../lib/tw-block-cleanup';
 import {installBlockTextTools} from '../lib/tw-block-text';
+import BlockTextModal from '../components/tw-block-text-modal/block-text-modal.jsx';
 
 // TW: Strings we add to scratch-blocks are localized here
 const messages = defineMessages({
@@ -125,14 +126,17 @@ class Blocks extends React.Component {
             'onWorkspaceMetricsChange',
             'setBlocks',
             'setLocale',
-            'handleEnableProcedureReturns'
+            'handleEnableProcedureReturns',
+            'openBlockTextModal',
+            'closeBlockTextModal'
         ]);
         this.ScratchBlocks.prompt = this.handlePromptStart;
         this.ScratchBlocks.statusButtonCallback = this.handleConnectionModalStart;
         this.ScratchBlocks.recordSoundCallback = this.handleOpenSoundRecorder;
 
         this.state = {
-            prompt: null
+            prompt: null,
+            blockTextModal: null
         };
         this.onTargetsUpdate = debounce(this.onTargetsUpdate, 100);
         this.toolboxUpdateQueue = [];
@@ -170,7 +174,7 @@ class Blocks extends React.Component {
         this.workspace = this.ScratchBlocks.inject(this.blocks, workspaceConfig);
         AddonHooks.blocklyWorkspace = this.workspace;
         installBlockCleanupMenu(this.ScratchBlocks, this.workspace);
-        installBlockTextTools(this.ScratchBlocks, this.workspace, this.props.vm);
+        installBlockTextTools(this.ScratchBlocks, this.workspace, this.props.vm, this.openBlockTextModal);
 
         // Register buttons under new callback keys for creating variables,
         // lists, and procedures from extensions.
@@ -238,6 +242,7 @@ class Blocks extends React.Component {
     shouldComponentUpdate (nextProps, nextState) {
         return (
             this.state.prompt !== nextState.prompt ||
+            this.state.blockTextModal !== nextState.blockTextModal ||
             this.props.isVisible !== nextProps.isVisible ||
             this._renderedToolboxXML !== nextProps.toolboxXML ||
             this.props.extensionLibraryVisible !== nextProps.extensionLibraryVisible ||
@@ -602,6 +607,12 @@ class Blocks extends React.Component {
     setBlocks (blocks) {
         this.blocks = blocks;
     }
+    openBlockTextModal (mode, payload) {
+        this.setState({blockTextModal: {mode, payload}});
+    }
+    closeBlockTextModal () {
+        this.setState({blockTextModal: null});
+    }
     handlePromptStart (message, defaultValue, callback, optTitle, optVarType) {
         const p = {prompt: {callback, message, defaultValue}};
         p.prompt.title = optTitle ? optTitle :
@@ -711,6 +722,17 @@ class Blocks extends React.Component {
                     onDrop={this.handleDrop}
                     {...props}
                 />
+                {this.state.blockTextModal ? (
+                    <BlockTextModal
+                        key={this.state.blockTextModal.mode}
+                        mode={this.state.blockTextModal.mode}
+                        payload={this.state.blockTextModal.payload}
+                        ScratchBlocks={this.ScratchBlocks}
+                        vm={vm}
+                        workspace={this.workspace}
+                        onClose={this.closeBlockTextModal}
+                    />
+                ) : null}
                 {this.state.prompt ? (
                     <Prompt
                         defaultValue={this.state.prompt.defaultValue}

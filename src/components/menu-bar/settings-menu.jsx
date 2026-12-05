@@ -1,6 +1,6 @@
 import PropTypes from 'prop-types';
 import React from 'react';
-import {FormattedMessage} from 'react-intl';
+import {FormattedMessage, injectIntl} from 'react-intl';
 import {connect} from 'react-redux';
 
 import LanguageMenu from './language-menu.jsx';
@@ -98,7 +98,8 @@ const WwhPanelsMenu = connect(
 )(WwhPanelsMenuComponent);
 
 
-const ExperimentalFeaturesMenu = () => {
+const ExperimentalFeaturesMenu = injectIntl(({intl}) => {
+    const isChinese = /^zh/i.test(intl.locale || '');
     const [isOpen, setIsOpen] = React.useState(false);
     const [blockTextEnabled, setBlockTextEnabled] = React.useState(() => {
         try { return localStorage.getItem(BLOCK_TEXT_ENABLED_KEY) === 'true'; } catch (e) { return false; }
@@ -132,7 +133,7 @@ const ExperimentalFeaturesMenu = () => {
                 className={styles.option}
                 onClick={() => setIsOpen(!isOpen)}
             >
-                <span className={styles.submenuLabel}>实验性功能</span>
+                <span className={styles.submenuLabel}>{isChinese ? '实验性功能' : 'Experimental features'}</span>
                 <img
                     className={styles.expandCaret}
                     src={dropdownCaret}
@@ -141,23 +142,23 @@ const ExperimentalFeaturesMenu = () => {
             </div>
             <Submenu place="right">
                 <MenuItem onClick={toggleBlockText}>
-                    <span>积木文本互转</span>
+                    <span>{isChinese ? '积木文本互转' : 'Block text import/export'}</span>
                     <span>{blockTextEnabled ? ' ✓' : ''}</span>
                 </MenuItem>
                 <MenuItem onClick={() => window.__wwhBlockTextTools && window.__wwhBlockTextTools.import()}>
-                    <span>导入积木文本</span>
+                    <span>{isChinese ? '导入积木文本' : 'Import block text'}</span>
                 </MenuItem>
                 <MenuItem onClick={() => window.__wwhBlockTextTools && window.__wwhBlockTextTools.exportAll()}>
-                    <span>导出当前角色积木</span>
+                    <span>{isChinese ? '导出当前角色积木' : 'Export this sprite’s blocks'}</span>
                 </MenuItem>
                 <MenuItem onClick={toggleCleanup}>
-                    <span>清理多余积木</span>
+                    <span>{isChinese ? '清理多余积木' : 'Clean up unused blocks'}</span>
                     <span>{cleanupEnabled ? ' ✓' : ''}</span>
                 </MenuItem>
             </Submenu>
         </MenuItem>
     );
-};
+});
 
 const SettingsMenu = ({
     canChangeLanguage,
