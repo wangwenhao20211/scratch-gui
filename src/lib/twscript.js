@@ -106,6 +106,31 @@ const getExtensionForOpcode = (opcode, extensions) => isCoreOpcode(opcode) ? nul
     .filter(extension => opcode.indexOf(extension.id + '_') === 0)
     .sort((a, b) => b.id.length - a.id.length)[0] || null;
 
+const getFullExtensionOpcode = (extension, block) => {
+    const opcode = block && block.opcode;
+    if (typeof opcode !== 'string' || !opcode) return null;
+    return opcode.indexOf(extension.id + '_') === 0 ? opcode : extension.id + '_' + opcode;
+};
+
+const assertUniqueExtensionOpcodes = (usedBlocks, loadedExtensions) => {
+    usedBlocks.forEach(block => {
+        if (!block || typeof block.opcode !== 'string') return;
+        const owners = loadedExtensions.filter(extension =>
+            (extension.blocks || []).some(extensionBlock =>
+                getFullExtensionOpcode(extension, extensionBlock) === block.opcode
+            )
+        );
+        const ownerIds = owners.map(extension => extension.id);
+        if (ownerIds.length > 1) {
+            throw new Error(
+                '真实 opcode“' + block.opcode + '”同时被多个扩展声明：' +
+                ownerIds.join('、') +
+                '。请调整其中一个扩展的 opcode 后再导出，避免导入时无法确定积木来源。'
+            );
+        }
+    });
+};
+
 const makeExtensionContext = (usedBlocks, loadedExtensions, vm) => {
     const usedExtensions = loadedExtensions.filter(extension =>
         usedBlocks.some(block => {
@@ -483,6 +508,7 @@ const renderTWScript = async (document, vm) => {
     const loadedExtensions = (await vm.getLoadedExtensions()).map(extension =>
         Object.assign({}, extension, {blocks: extension.blocks || []})
     );
+    assertUniqueExtensionOpcodes(document.blocks, loadedExtensions);
     const context = makeExtensionContext(document.blocks, loadedExtensions, vm);
     const missingExtensionBlocks = document.blocks.filter(block =>
         !isCoreOpcode(block.opcode) && !context.aliases[block.opcode]
