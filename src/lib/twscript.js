@@ -744,8 +744,8 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
     const variables = [];
     const comments = [];
     let firstCodeLine = 1;
-    const importPattern = /^import ([A-Za-z0-9_-]+) \\(as ([A-Za-z0-9_\\u3400-\\u9fff]+)\\) from (\"(?:[^\"\\\\]|\\\\.)*\")$/;
-    const definitionPattern = /^def ([A-Za-z0-9_-]+):([A-Za-z0-9_\\u3400-\\u9fff]+)$/;
+    const importPattern = /^import ([A-Za-z0-9_-]+) \(as ([A-Za-z0-9_\u3400-\u9fff]+)\) from ("(?:[^"\\]|\\.)*")$/;
+    const definitionPattern = /^def ([A-Za-z0-9_-]+):([A-Za-z0-9_\u3400-\u9fff]+)$/;
     while (firstCodeLine < rawLines.length) {
         const text = rawLines[firstCodeLine].trim();
         if (!text) {
@@ -850,7 +850,7 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
         } else {
             block = parser.parseNatural(text, parent && parent.id, topLevel);
             if (!block) {
-                const extensionMatch = text.match(/^([^\\s.]+)\\.([^\\s(.]+)(?:\\((.*)\\))?$/);
+                const extensionMatch = text.match(/^([^\s.]+)\.([^\s(.]+)(?:\((.*)\))?$/);
                 if (!extensionMatch) throw new Error('第 ' + line.number + ' 行无法识别：' + text);
                 const definition = parser.extensionAliases[extensionMatch[1] + '.' + extensionMatch[2]];
                 if (!definition) throw new Error('没有定义扩展积木别名：' + extensionMatch[1] + '.' + extensionMatch[2]);
