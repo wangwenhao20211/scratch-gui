@@ -1,0 +1,60 @@
+name: Build ZIP Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag, or commit to build
+        required: true
+        default: develop
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build project
+        run: npm run build
+
+      - name: Package website
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f build/index.html
+          TAG="build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ZIP="scratch-gui-${TAG}.zip"
+          (
+            cd build
+            zip -r "../${ZIP}" .
+          )
+          unzip -Z1 "${ZIP}" | grep -Fxq "index.html"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip=${ZIP}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.package.outputs.tag }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          gh release create "$TAG" "$ZIP" \
+            --title "Build $TAG" \
+            --notes "Automated build from ${{ inputs.ref }} (commit ${GITHUB_SHA}). The ZIP contains the website files with index.html at its root."
