@@ -163,7 +163,7 @@ const installBlockTextTools = (ScratchBlocks, workspace, vm) => {
     window.__wwhBlockTextTools = {
         import: runImport,
         exportAll: () => {
-            const roots = workspace.getTopBlocks(true).filter(block => block.type === 'event_whenflagclicked');
+            const roots = workspace.getTopBlocks(true);
             if (!roots.length) return window.alert('当前角色没有可导出的绿旗积木栈。');
             try {
                 const text = roots.map(exportStack).join('\n\n');
