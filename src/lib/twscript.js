@@ -8,6 +8,7 @@ const getField = (block, name) => {
 const getInputIds = (block, name) => {
     const input = block && block.inputs && block.inputs[name];
     if (!input) return {block: null, shadow: null};
+    if (typeof input === 'string') return {block: input, shadow: null};
     if (Array.isArray(input)) return {block: input[1] || null, shadow: input[2] || null};
     return {
         block: typeof input.block === 'string' ? input.block : null,
@@ -208,6 +209,11 @@ const formatExtensionBlock = (block, byId, context, vm) => {
             return;
         }
         const child = getInputChild(block, name, byId);
+        const type = String(argInfo.type || '').toLowerCase();
+        if (!child && type === 'boolean' && argInfo.defaultValue === undefined) {
+            args.push('无');
+            return;
+        }
         const expression = child ? formatExpression(child, byId, 0) :
             (argInfo.defaultValue !== undefined ? formatLiteral(argInfo.defaultValue) : '""');
         args.push(expression);
@@ -335,7 +341,7 @@ const renderTWScript = async (document, vm) => {
     return lines.join('\n');
 };
 
-const makeParser = (vm, imports, definitions, variables) => {
+const makeParser = (vm, definitions, variables) => {
     let nextId = 0;
     const blocks = [];
     const byId = Object.create(null);
@@ -520,8 +526,11 @@ const makeParser = (vm, imports, definitions, variables) => {
         }
         valueArgs.forEach((name, index) => {
             const argInfo = argumentTypes[name] || {};
+            const type = String(argInfo.type || '').toLowerCase();
             const rawValue = args[index] !== undefined ? args[index] :
-                (argInfo.defaultValue !== undefined ? formatLiteral(argInfo.defaultValue) : '""');
+                (argInfo.defaultValue !== undefined ? formatLiteral(argInfo.defaultValue) :
+                    (type === 'boolean' ? '无' : (type === 'number' || type === 'angle' ? '0' : '""')));
+            if (type === 'boolean' && rawValue === '无') return;
             const menuInfo = argInfo.menu && metadata.category.menuInfo &&
                 metadata.category.menuInfo[argInfo.menu];
             if (argInfo.menu && menuInfo && !menuInfo.acceptReporters) {
@@ -532,7 +541,6 @@ const makeParser = (vm, imports, definitions, variables) => {
                 setField(block, name, value);
                 return;
             }
-            const type = String(argInfo.type || '').toLowerCase();
             if (argInfo.menu && menuInfo && menuInfo.acceptReporters) {
                 const child = makeBlock(opcode.slice(0, opcode.indexOf('_')) +
                     '_menu_' + argInfo.menu, block.id, false);
@@ -741,7 +749,7 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
         if (!imported) throw new Error('积木定义“' + definition.opcode + '”没有对应的 import 声明。');
         definition.namespace = imported.namespace;
     });
-    const parser = makeParser(vm, imports, definitions, variables);
+    const parser = makeParser(vm, definitions, variables);
     const sourceLines = rawLines.slice(firstCodeLine).map((line, index) => {
         if (line.indexOf('\t') !== -1) throw new Error('第 ' + (firstCodeLine + index + 1) + ' 行不能使用制表符缩进。');
         const spaces = (line.match(/^ */) || [''])[0].length;
