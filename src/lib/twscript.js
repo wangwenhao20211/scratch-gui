@@ -296,7 +296,6 @@ const renderGenericStack = (id, depth, byId, lines, visited, includeNext) => {
         });
         Object.keys(block.inputs || {}).forEach(name => {
             const ids = getInputIds(block, name);
-            if (!ids.block && !ids.shadow) return;
             lines.push('    '.repeat(depth + 1) + '@输入 ' + JSON.stringify(name));
             if (ids.shadow && byId[ids.shadow]) {
                 lines.push('    '.repeat(depth + 2) + '@影子');
@@ -929,6 +928,7 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
                 try { name = JSON.parse(childLine.text.slice(4)); } catch (error) {
                     throw new Error('积木输入名称格式错误。');
                 }
+                if (!block.inputs[name]) block.inputs[name] = {block: null, shadow: null};
                 cursor++;
                 while (cursor < sourceLines.length && sourceLines[cursor].indent === indent + 8) {
                     const role = sourceLines[cursor].text;
@@ -958,7 +958,9 @@ const parseTWScript = (source, ScratchBlocks, vm) => {
                 continue;
             }
             if (!generic && ['control_repeat', 'control_forever', 'control_if', 'control_if_else'].indexOf(block.opcode) !== -1) {
-                const branchName = block.inputs.SUBSTACK ? 'SUBSTACK2' : 'SUBSTACK';
+                const firstBranch = block.inputs.SUBSTACK;
+                const branchName = firstBranch && (firstBranch.block || firstBranch.shadow) ?
+                    'SUBSTACK2' : 'SUBSTACK';
                 const branch = connectStack(cursor, indent + 4, block, branchName, false);
                 if (!branch.roots.length) throw new Error('控制积木的内部积木栈为空。');
                 cursor = branch.next;
