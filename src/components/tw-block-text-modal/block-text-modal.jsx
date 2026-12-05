@@ -128,7 +128,7 @@ class BlockTextModal extends React.PureComponent {
                             </strong>
                             <p>
                                 {isExport ?
-                                    this.t('复制下方可编辑的 TWScript 中文脚本。扩展格式为 import ID (as 命名空间) from 来源、def opcode:别名，调用时写 命名空间.别名(...)。', 'Copy the editable TWScript source below. Extensions use import, def, and namespace.alias(...) declarations.') :
+                                    this.t('复制下方可编辑的 TWScript 中文脚本。缩进用 4 个空格，多个独立脚本用 @新栈 分隔；扩展通过 import、def 和 命名空间.别名(...) 声明。', 'Copy the editable TWScript source. Use 4 spaces for indentation and @新栈 to separate scripts; extensions use import, def, and namespace.alias(...).') :
                                     isError ?
                                         this.t('本次操作未能完成。', 'The operation could not be completed.') :
                                         this.t(
