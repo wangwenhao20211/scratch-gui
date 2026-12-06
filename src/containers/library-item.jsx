@@ -4,6 +4,7 @@ import React from 'react';
 import {injectIntl, intlShape, defineMessages} from 'react-intl';
 
 import LibraryItemComponent from '../components/library-item/library-item.jsx';
+import offlineAssetIds from '../lib/offline-assets.json';
 
 const messages = defineMessages({
     incompatible: {
@@ -138,8 +139,11 @@ class LibraryItem extends React.PureComponent {
     }
     render () {
         const iconMd5 = this.curIconMd5();
+        const iconAssetId = iconMd5 ? iconMd5.split('.')[0] : null;
         const iconURL = iconMd5 ?
-            `https://cdn.assets.scratch.mit.edu/internalapi/asset/${iconMd5}/get/` :
+            (process.env.WWARP_OFFLINE_BUNDLE && offlineAssetIds.indexOf(iconAssetId) !== -1 ?
+                `./offline-assets/${iconMd5}` :
+                `https://cdn.assets.scratch.mit.edu/internalapi/asset/${iconMd5}/get/`) :
             this.props.iconRawURL;
         return (
             <LibraryItemComponent
