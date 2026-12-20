@@ -75,7 +75,7 @@ const base = {
                     // htmlparser2 12 ships an export-namespace statement that Webpack 4
                     // cannot parse directly. Transpile this dependency with the app's Babel config.
                     /node_modules[\\/]scratch-vm[\\/]node_modules[\\/]htmlparser2[\\/]/,
-                    /node_modules[\\/]scratch-vm[\\/]node_modules[\\/]entities[\\/]dist[\\/],
+                    /node_modules[\\/]scratch-vm[\\/]node_modules[\\/]entities[\\/]dist[\\/]/,
                     /node_modules[\\/]pify/,
                     /node_modules[\\/]@vernier[\\/]godirect/
                 ],
