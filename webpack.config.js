@@ -73,7 +73,6 @@ const base = {
                     // htmlparser2 12 ships an export-namespace statement that Webpack 4
                     // cannot parse directly. Transpile this dependency with the app's Babel config.
                     /node_modules[\\/]scratch-vm[\\/]node_modules[\\/]htmlparser2[\\/]/,
-                    // The aliased entities ESM entry also needs transpilation for Webpack 4.
                     /node_modules[\\/]scratch-vm[\\/]node_modules[\\/]entities[\\/]dist[\\/],
                     /node_modules[\\/]pify/,
                     /node_modules[\\/]@vernier[\\/]godirect/
@@ -312,8 +311,8 @@ module.exports = [
         : []
 );
 : path.resolve(__dirname, 'src/lib/tw-scratch-render-fonts'),
-            // Webpack 4 does not understand package.json subpath exports. htmlparser2 12
-            // imports entities/decode, so point it at the actual ESM entry file.
+            // Webpack 4 does not understand package.json subpath exports.
+            // htmlparser2 12 imports entities/decode, so resolve its concrete entry.
             'entities/decode
         }
     },
