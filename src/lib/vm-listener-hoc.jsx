@@ -44,7 +44,8 @@ const vmListenerHOC = function (WrappedComponent) {
                 'handleProjectChanged',
                 'handleTargetsUpdate',
                 'handleCloudDataUpdate',
-                'handleCompileError'
+                'handleCompileError',
+                'handleAfterExecute'
             ]);
             // We have to start listening to the vm here rather than in
             // componentDidMount because the HOC mounts the wrapped component,
@@ -54,6 +55,9 @@ const vmListenerHOC = function (WrappedComponent) {
             // we need to start listening before mounting the wrapped component.
             this.props.vm.on('targetsUpdate', this.handleTargetsUpdate);
             this.props.vm.on('MONITORS_UPDATE', this.props.onMonitorsUpdate);
+            // Monitor values are updated in place by the VM and do not dirty MonitorState.
+            // Refresh the GUI after each execution step so visible variable/list monitors stay current.
+            this.props.vm.runtime.on('AFTER_EXECUTE', this.handleAfterExecute);
             this.props.vm.on('BLOCK_DRAG_UPDATE', this.props.onBlockDragUpdate);
             this.props.vm.on('TURBO_MODE_ON', this.props.onTurboModeOn);
             this.props.vm.on('TURBO_MODE_OFF', this.props.onTurboModeOff);
@@ -104,6 +108,7 @@ const vmListenerHOC = function (WrappedComponent) {
 
             this.props.vm.off('targetsUpdate', this.handleTargetsUpdate);
             this.props.vm.off('MONITORS_UPDATE', this.props.onMonitorsUpdate);
+            this.props.vm.runtime.off('AFTER_EXECUTE', this.handleAfterExecute);
             this.props.vm.off('BLOCK_DRAG_UPDATE', this.props.onBlockDragUpdate);
             this.props.vm.off('TURBO_MODE_ON', this.props.onTurboModeOn);
             this.props.vm.off('TURBO_MODE_OFF', this.props.onTurboModeOff);
@@ -126,6 +131,9 @@ const vmListenerHOC = function (WrappedComponent) {
             this.props.vm.off('STAGE_SIZE_CHANGED', this.props.onStageSizeChanged);
             this.props.vm.off('CREATE_UNSANDBOXED_EXTENSION_API', implementGuiAPI);
             this.props.vm.runtime.off('PLATFORM_MISMATCH', this.props.onPlatformMismatch);
+        }
+        handleAfterExecute () {
+            this.props.onMonitorsUpdate(this.props.vm.runtime.getMonitorState().shallowClone());
         }
         handleCloudDataUpdate (hasCloudVariables) {
             if (this.props.hasCloudVariables !== hasCloudVariables) {
