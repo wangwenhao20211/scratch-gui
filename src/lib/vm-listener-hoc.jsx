@@ -36,7 +36,7 @@ let compileErrorCounter = 0;
  */
 const vmListenerHOC = function (WrappedComponent) {
     class VMListener extends React.Component {
-        constructor (props) {
+        constructor(props) {
             super(props);
             bindAll(this, [
                 'handleKeyDown',
@@ -82,14 +82,14 @@ const vmListenerHOC = function (WrappedComponent) {
             this.props.vm.on('CREATE_UNSANDBOXED_EXTENSION_API', implementGuiAPI);
             this.props.vm.runtime.on('PLATFORM_MISMATCH', this.props.onPlatformMismatch);
         }
-        componentDidMount () {
+        componentDidMount() {
             if (this.props.attachKeyboardEvents) {
                 document.addEventListener('keydown', this.handleKeyDown);
                 document.addEventListener('keyup', this.handleKeyUp);
             }
             this.props.vm.postIOData('userData', {username: this.props.username});
         }
-        componentDidUpdate (prevProps) {
+        componentDidUpdate(prevProps) {
             if (prevProps.username !== this.props.username) {
                 this.props.vm.postIOData('userData', {username: this.props.username});
             }
@@ -100,7 +100,7 @@ const vmListenerHOC = function (WrappedComponent) {
                 this.props.vm.emitTargetsUpdate(false /* Emit the event, but do not trigger project change */);
             }
         }
-        componentWillUnmount () {
+        componentWillUnmount() {
             if (this.props.attachKeyboardEvents) {
                 document.removeEventListener('keydown', this.handleKeyDown);
                 document.removeEventListener('keyup', this.handleKeyUp);
@@ -132,16 +132,16 @@ const vmListenerHOC = function (WrappedComponent) {
             this.props.vm.off('CREATE_UNSANDBOXED_EXTENSION_API', implementGuiAPI);
             this.props.vm.runtime.off('PLATFORM_MISMATCH', this.props.onPlatformMismatch);
         }
-        handleAfterExecute () {
+        handleAfterExecute() {
             this.props.onMonitorsUpdate(this.props.vm.runtime.getMonitorState().shallowClone());
         }
-        handleCloudDataUpdate (hasCloudVariables) {
+        handleCloudDataUpdate(hasCloudVariables) {
             if (this.props.hasCloudVariables !== hasCloudVariables) {
                 this.props.onHasCloudVariablesChanged(hasCloudVariables);
             }
         }
         // tw: handling for compile errors
-        handleCompileError (target, error) {
+        handleCompileError(target, error) {
             const errorMessage = `${error}`;
             // Ignore intentonal errors
             if (errorMessage.includes('Script explicitly disables compilation')) {
@@ -154,21 +154,21 @@ const vmListenerHOC = function (WrappedComponent) {
                 id: compileErrorCounter++
             });
         }
-        handleProjectChanged () {
+        handleProjectChanged() {
             if (this.props.shouldUpdateProjectChanged && !this.props.projectChanged) {
                 this.props.onProjectChanged();
             }
         }
-        handleTargetsUpdate (data) {
+        handleTargetsUpdate(data) {
             if (this.props.shouldUpdateTargets) {
                 this.props.onTargetsUpdate(data);
             }
         }
-        handleKeyDown (e) {
+        handleKeyDown(e) {
             // Don't capture keys intended for Blockly inputs.
             if (e.target !== document && e.target !== document.body) return;
 
-            const key = (!e.key || e.key === 'Dead') ? e.keyCode : e.key;
+            const key = !e.key || e.key === 'Dead' ? e.keyCode : e.key;
             this.props.vm.postIOData('keyboard', {
                 key: key,
                 keyCode: e.keyCode,
@@ -176,8 +176,11 @@ const vmListenerHOC = function (WrappedComponent) {
             });
 
             // Prevent space/arrow key from scrolling the page.
-            if (e.keyCode === 32 || // 32=space
-                (e.keyCode >= 37 && e.keyCode <= 40)) { // 37, 38, 39, 40 are arrows
+            if (
+                e.keyCode === 32 || // 32=space
+                (e.keyCode >= 37 && e.keyCode <= 40)
+            ) {
+                // 37, 38, 39, 40 are arrows
                 e.preventDefault();
             }
 
@@ -188,12 +191,9 @@ const vmListenerHOC = function (WrappedComponent) {
 
             // TW: prevent delete and backspace from deleting blocks in the editor while in fullscreen
             // or in the editor too if the project has been using these keys for something
-            const blockEditorDeleteOperation = scratchKey => (
-                this.props.isEditorObscured || (
-                    this.props.isEditorUsable &&
-                    this.props.vm.runtime.ioDevices.keyboard.hasUsedKey(scratchKey)
-                )
-            );
+            const blockEditorDeleteOperation = scratchKey =>
+                this.props.isEditorObscured ||
+                (this.props.isEditorUsable && this.props.vm.runtime.ioDevices.keyboard.hasUsedKey(scratchKey));
             if (
                 (e.keyCode === 8 && blockEditorDeleteOperation('backspace')) ||
                 (e.keyCode === 46 && blockEditorDeleteOperation('delete'))
@@ -207,10 +207,10 @@ const vmListenerHOC = function (WrappedComponent) {
                 e.preventDefault();
             }
         }
-        handleKeyUp (e) {
+        handleKeyUp(e) {
             // Always capture up events,
             // even those that have switched to other targets.
-            const key = (!e.key || e.key === 'Dead') ? e.keyCode : e.key;
+            const key = !e.key || e.key === 'Dead' ? e.keyCode : e.key;
             this.props.vm.postIOData('keyboard', {
                 key: key,
                 keyCode: e.keyCode,
@@ -222,7 +222,7 @@ const vmListenerHOC = function (WrappedComponent) {
                 e.preventDefault();
             }
         }
-        render () {
+        render() {
             const {
                 /* eslint-disable no-unused-vars */
                 attachKeyboardEvents,
@@ -305,25 +305,27 @@ const vmListenerHOC = function (WrappedComponent) {
     };
     const mapStateToProps = state => ({
         hasCloudVariables: state.scratchGui.tw.hasCloudVariables,
-        isEditorObscured: (
-            !state.scratchGui.mode.isPlayerOnly &&
-            state.scratchGui.mode.isFullScreen
-        ),
-        isEditorUsable: (
+        isEditorObscured: !state.scratchGui.mode.isPlayerOnly && state.scratchGui.mode.isFullScreen,
+        isEditorUsable:
             !state.scratchGui.mode.isPlayerOnly &&
             !state.scratchGui.mode.isFullScreen &&
-            state.scratchGui.editorTab.activeTabIndex === BLOCKS_TAB_INDEX
-        ),
+            state.scratchGui.editorTab.activeTabIndex === BLOCKS_TAB_INDEX,
         projectChanged: state.scratchGui.projectChanged,
         // Do not emit target or project updates in fullscreen or player only mode
         // or when recording sounds (it leads to garbled recordings on low-power machines)
-        shouldUpdateTargets: !state.scratchGui.mode.isFullScreen && !state.scratchGui.mode.isPlayerOnly &&
+        shouldUpdateTargets:
+            !state.scratchGui.mode.isFullScreen &&
+            !state.scratchGui.mode.isPlayerOnly &&
             !state.scratchGui.modals.soundRecorder,
         // Do not update the projectChanged state in fullscreen or player only mode
         shouldUpdateProjectChanged: !state.scratchGui.mode.isFullScreen && !state.scratchGui.mode.isPlayerOnly,
         vm: state.scratchGui.vm,
-        username: state.session && state.session.session && state.session.session.user ?
-            state.session.session.user.username : state.scratchGui.tw ? state.scratchGui.tw.username : ''
+        username:
+            state.session && state.session.session && state.session.session.user
+                ? state.session.session.user.username
+                : state.scratchGui.tw
+                  ? state.scratchGui.tw.username
+                  : ''
     });
     const mapDispatchToProps = dispatch => ({
         onTargetsUpdate: data => {
@@ -362,10 +364,7 @@ const vmListenerHOC = function (WrappedComponent) {
             dispatch(updateMicIndicator(listening));
         }
     });
-    return connect(
-        mapStateToProps,
-        mapDispatchToProps
-    )(VMListener);
+    return connect(mapStateToProps, mapDispatchToProps)(VMListener);
 };
 
 export default vmListenerHOC;
